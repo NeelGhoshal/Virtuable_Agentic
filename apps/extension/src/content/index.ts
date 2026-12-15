@@ -1,9 +1,10 @@
 import { VirtuableController } from "@virtuable/core";
 import { loadExtensionSettings, type ExtensionSettings } from "../settings";
 import { GoogleMeetAdapter } from "./meetAdapter";
+import { MicrosoftTeamsAdapter } from "./teamsAdapter";
 
 let controller: VirtuableController | null = null;
-let adapter: GoogleMeetAdapter | null = null;
+let adapter: GoogleMeetAdapter | MicrosoftTeamsAdapter | null = null;
 let hiddenVideo: HTMLVideoElement | null = null;
 let mediaStream: MediaStream | null = null;
 
@@ -46,7 +47,10 @@ function stopCameraForGate(): void {
 
 async function init(): Promise<void> {
   const settings = await loadExtensionSettings();
-  adapter = new GoogleMeetAdapter();
+  const isTeams = window.location.hostname.includes("teams.");
+  adapter = isTeams ? new MicrosoftTeamsAdapter() : new GoogleMeetAdapter();
+  const platformLabel = isTeams ? "Microsoft Teams" : "Google Meet";
+
   controller = new VirtuableController({
     adapter,
     backendUrl: settings.backendUrl,
@@ -63,8 +67,8 @@ async function init(): Promise<void> {
     if (check.ready.length > 0) {
       const msg =
         check.missing.length > 0
-          ? `Virtuable ready on Google Meet. Controls bound: ${check.ready.join(", ")}. Unavailable: ${check.missing.join(", ")}.`
-          : "Virtuable ready on Google Meet. All controls bound.";
+          ? `Virtuable ready on ${platformLabel}. Controls bound: ${check.ready.join(", ")}. Unavailable: ${check.missing.join(", ")}.`
+          : `Virtuable ready on ${platformLabel}. All controls bound.`;
       controller.aria.announce(msg, "polite");
     }
   }, 2500);

@@ -14,7 +14,12 @@ const statusEl = document.getElementById("status") as HTMLDivElement;
 
 async function sendToActiveMeetTab(payload: unknown): Promise<boolean> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || !tab.url?.startsWith("https://meet.google.com/")) {
+  const url = tab?.url ?? "";
+  const supported =
+    url.startsWith("https://meet.google.com/") ||
+    url.startsWith("https://teams.microsoft.com/") ||
+    url.startsWith("https://teams.live.com/");
+  if (!tab?.id || !supported) {
     return false;
   }
   try {

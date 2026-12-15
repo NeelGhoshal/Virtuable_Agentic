@@ -76,6 +76,7 @@
             <button type="button" class="btn btn-sm" data-quick-cmd="What did I miss in the last 5 minutes?">What did I miss?</button>
             <button type="button" class="btn btn-sm" data-quick-cmd="What deadline did Sam mention?">Sam's deadline?</button>
             <button type="button" class="btn btn-sm" data-quick-cmd="What's the question in chat?">Chat question?</button>
+            <button type="button" class="btn btn-sm" data-quick-cmd="Any updates?">Any updates?</button>
             <button type="button" class="btn btn-sm" data-quick-cmd="Send 'I'll take that action item' to chat">Draft Chat</button>
             <button type="button" class="btn btn-sm" data-quick-cmd="Raise my hand and unmute me when the host calls on me">Hand + Trigger</button>
             <button type="button" class="btn btn-sm btn-danger" data-quick-cmd="Leave the meeting">Leave (Gesture Gate)</button>
@@ -155,7 +156,19 @@
         <h2 id="settings-heading">VLM Tuning, Calibration &amp; ARIA Log</h2>
 
         <fieldset class="settings-box">
-          <legend>Capture &amp; Provider (BYOK Optional)</legend>
+          <legend>Watcher Policy, Capture &amp; Provider</legend>
+          <div class="field">
+            <label for="verbosity-mode">Interrupt Verbosity Policy</label>
+            <select id="verbosity-mode">
+              <option value="quiet">Quiet (Direct mentions &amp; armed triggers only)</option>
+              <option value="balanced" selected>Balanced (Default: Mentions + queued questions/slides)</option>
+              <option value="active">Active (Mentions + live slide notices + all chat queued)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="user-name-input">Your Name (for Mention &amp; Trigger Detection)</label>
+            <input id="user-name-input" type="text" value="Neel Ghoshal" />
+          </div>
           <div class="field">
             <label for="stt-mode">Speech-to-Text Engine (Free)</label>
             <select id="stt-mode">

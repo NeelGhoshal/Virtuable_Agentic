@@ -43,6 +43,12 @@ export interface ControllerCallbacks {
   onVoiceTranscript?: (transcript: string, engine: SttMode) => void;
   onOrchestratorReply?: (reply: OrchestratorReply) => void;
   onPendingConfirmationChange?: (confirmation: PendingConfirmationInfo | null) => void;
+  onWatcherEvent?: (event: {
+    decision: "INTERRUPT_NOW" | "QUEUE" | "DROP";
+    category: string;
+    text: string;
+    triggered_action?: string;
+  }) => void;
   onStateChange?: (state: MeetingState) => void;
   onAnnouncement?: (announcement: AriaAnnouncement) => void;
   onPushToTalk?: () => void;
@@ -54,6 +60,7 @@ export interface VirtuableControllerOptions {
   backendUrl: string;
   confidenceThreshold?: number;
   verbosity?: VerbosityLevel;
+  userName?: string;
   sttMode?: SttMode;
   byok?: ByokConfig;
   motionGateConfig?: Partial<MotionGateConfig>;
@@ -94,6 +101,7 @@ export class VirtuableController {
       backendUrl: options.backendUrl,
       platform: options.adapter.platform,
       verbosity: options.verbosity ?? "balanced",
+      userName: options.userName,
       byok: options.byok,
       onStatusChange: (status, detail) => {
         this.callbacks.onConnectionStatus?.(status, detail);
@@ -133,6 +141,9 @@ export class VirtuableController {
       onAdapterRpc: (method, params) => this.executeAdapterRpc(method, params),
       onAriaAnnounce: (priority, text) => {
         this.aria.announce(text, priority);
+      },
+      onWatcherEvent: (ev) => {
+        this.callbacks.onWatcherEvent?.(ev);
       },
       onError: (code, message) => {
         this.inFlightRequestId = null;
@@ -222,6 +233,14 @@ export class VirtuableController {
 
   public setByok(byok?: ByokConfig): void {
     this.client.setByok(byok);
+  }
+
+  public setVerbosity(verbosity: VerbosityLevel): void {
+    this.client.setVerbosity(verbosity);
+  }
+
+  public setUserName(userName: string): void {
+    this.client.setUserName(userName);
   }
 
   public setCalibrationExamples(examples: CalibrationExample[]): void {

@@ -15,7 +15,13 @@ async function warmUpBackend(): Promise<void> {
 }
 
 chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (changeInfo.status === "loading" && tab.url?.startsWith("https://meet.google.com/")) {
+  const url = tab.url ?? "";
+  if (
+    changeInfo.status === "loading" &&
+    (url.startsWith("https://meet.google.com/") ||
+      url.startsWith("https://teams.microsoft.com/") ||
+      url.startsWith("https://teams.live.com/"))
+  ) {
     void warmUpBackend();
   }
 });

@@ -63,6 +63,7 @@ class MeetingSession:
     session_id: str
     platform: str = "unknown"
     verbosity: VerbosityLevel = "balanced"
+    user_name: str = "Neel"
     byok: Optional[ByokConfig] = None
     meeting_state: MeetingState = field(default_factory=MeetingState)
     calibration: list[CalibrationExample] = field(default_factory=list)
@@ -71,6 +72,8 @@ class MeetingSession:
     episodic_summaries: list[str] = field(default_factory=list)
     slide_cache: Deque[SlideFrameRecord] = field(default_factory=lambda: deque(maxlen=3))
     armed_triggers: list[ArmedTrigger] = field(default_factory=list)
+    queued_updates: Deque[str] = field(default_factory=lambda: deque(maxlen=20))
+    watcher_cooldowns: dict[str, float] = field(default_factory=dict)
     pending_action: Optional[PendingAction] = None
     created_at: float = field(default_factory=time.monotonic)
     last_gesture_at: float = 0.0
@@ -179,11 +182,37 @@ class MeetingSession:
         self._ws_sender = None
         self.pending_action = None
         self.armed_triggers.clear()
+        self.queued_updates.clear()
+        self.watcher_cooldowns.clear()
         self.captions.clear()
         self.chat_messages.clear()
         self.calibration.clear()
         self.episodic_summaries.clear()
         self.slide_cache.clear()
+
+    def get_user_name_aliases(self) -> list[str]:
+        parts = [p.strip() for p in self.user_name.split() if len(p.strip()) >= 2]
+        aliases = [self.user_name.strip()] if self.user_name.strip() else []
+        for part in parts:
+            if part not in aliases:
+                aliases.append(part)
+        return aliases or ["Neel"]
+
+    def prune_expired_triggers(self, now_mono: Optional[float] = None) -> None:
+        now = now_mono if now_mono is not None else time.monotonic()
+        self.armed_triggers = [
+            t for t in self.armed_triggers if t.expires_at_monotonic > now
+        ]
+
+    def queue_watcher_update(self, text: str) -> None:
+        clean = text.strip()
+        if clean:
+            self.queued_updates.append(clean)
+
+    def drain_queued_updates(self) -> list[str]:
+        items = list(self.queued_updates)
+        self.queued_updates.clear()
+        return items
 
     def record_slide_frame(self, frame: ScreenShareFrame) -> SlideFrameRecord:
         """Cache at most 3 compressed slide frames in RAM for follow-up Q&A."""

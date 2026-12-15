@@ -16,6 +16,7 @@ from .agents.describer import DescriberAgent
 from .agents.gesture_vlm import GestureVLMClassifier
 from .agents.orchestrator import VoiceOrchestratorAgent
 from .agents.stt import GroqWhisperSTT
+from .agents.watcher import MeetingWatcher, WatcherOutcome
 from .config import settings
 from .mcp_server import MeetingControlService, create_mcp_server
 from .models import (
@@ -45,6 +46,7 @@ mcp_server = create_mcp_server(control_service)
 gesture_classifier = GestureVLMClassifier(settings)
 orchestrator_agent = VoiceOrchestratorAgent(control_service, settings)
 stt_service = GroqWhisperSTT(settings)
+meeting_watcher = MeetingWatcher()
 
 
 @asynccontextmanager
@@ -248,6 +250,30 @@ async def session_ws(
             }
         )
 
+    async def emit_watcher_outcome(outcome: WatcherOutcome) -> None:
+        await safe_send(
+            {
+                "type": "watcher_event",
+                "decision": outcome.decision,
+                "category": outcome.category,
+                "text": outcome.text,
+                "triggered_action": outcome.triggered_action,
+            }
+        )
+        if outcome.decision == "INTERRUPT_NOW" and outcome.text:
+            await safe_send(
+                {
+                    "type": "aria_announce",
+                    "priority": outcome.aria_priority,
+                    "text": outcome.text,
+                }
+            )
+        if outcome.triggered_action == "unmute":
+            try:
+                await control_service.set_mute(session.session_id, False)
+            except Exception:
+                pass
+
     try:
         while True:
             raw = await websocket.receive_text()
@@ -278,6 +304,9 @@ async def session_ws(
                 verbosity = msg.get("verbosity", "balanced")
                 if verbosity in ("quiet", "balanced", "active"):
                     session.verbosity = verbosity
+                user_name = msg.get("user_name")
+                if isinstance(user_name, str) and user_name.strip():
+                    session.user_name = user_name.strip()[:60]
                 byok_raw = msg.get("byok")
                 session.byok = (
                     ByokConfig(**byok_raw) if isinstance(byok_raw, dict) else None
@@ -328,7 +357,11 @@ async def session_ws(
                 cap_raw = msg.get("caption")
                 if isinstance(cap_raw, dict):
                     try:
-                        session.record_caption(CaptionEvent(**cap_raw))
+                        cap = CaptionEvent(**cap_raw)
+                        session.record_caption(cap)
+                        outcome = meeting_watcher.evaluate_caption(session, cap)
+                        if outcome.decision != "DROP":
+                            spawn(emit_watcher_outcome(outcome))
                     except Exception:
                         pass
 
@@ -336,7 +369,11 @@ async def session_ws(
                 chat_raw = msg.get("message")
                 if isinstance(chat_raw, dict):
                     try:
-                        session.record_chat(ChatMessageEvent(**chat_raw))
+                        chat_msg = ChatMessageEvent(**chat_raw)
+                        session.record_chat(chat_msg)
+                        outcome = meeting_watcher.evaluate_chat(session, chat_msg)
+                        if outcome.decision != "DROP":
+                            spawn(emit_watcher_outcome(outcome))
                     except Exception:
                         pass
 
@@ -344,7 +381,11 @@ async def session_ws(
                 frame_raw = msg.get("frame")
                 if isinstance(frame_raw, dict) and frame_raw.get("image_b64"):
                     try:
-                        session.record_slide_frame(ScreenShareFrame(**frame_raw))
+                        frame = ScreenShareFrame(**frame_raw)
+                        session.record_slide_frame(frame)
+                        outcome = meeting_watcher.evaluate_slide_change(session, frame)
+                        if outcome.decision != "DROP":
+                            spawn(emit_watcher_outcome(outcome))
                     except Exception:
                         pass
 

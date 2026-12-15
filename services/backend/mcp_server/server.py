@@ -118,6 +118,21 @@ class MeetingControlService:
             raise ValueError(f"Unknown or disconnected session: {session_id}")
         return session
 
+    async def get_queued_updates(self, session_id: str) -> dict[str, Any]:
+        """Read-only: return and clear queued Watcher notifications for this session."""
+        session = self._require_session(session_id)
+        items = session.drain_queued_updates()
+        return {
+            "ok": True,
+            "count": len(items),
+            "updates": items,
+            "spoken_text": (
+                " ".join(items)
+                if items
+                else "No queued meeting updates right now."
+            ),
+        }
+
     async def get_meeting_state(self, session_id: str) -> dict[str, Any]:
         session = self._require_session(session_id)
         if session._ws_sender is not None:
@@ -404,5 +419,10 @@ def create_mcp_server(control_service: MeetingControlService) -> FastMCP:
             session_id=session_id,
             focus=focus,
         )
+
+    @mcp.tool()
+    async def get_queued_updates(session_id: str) -> dict[str, Any]:
+        """Read-only: read and clear queued non-urgent watcher notifications (e.g. 'any updates?')."""
+        return await control_service.get_queued_updates(session_id)
 
     return mcp

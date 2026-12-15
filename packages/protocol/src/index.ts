@@ -149,6 +149,7 @@ export type WsClientMessage =
       session_id: string;
       platform: MeetingState["platform"];
       verbosity: VerbosityLevel;
+      user_name?: string;
       byok?: ByokConfig;
     }
   | {
@@ -242,6 +243,13 @@ export type WsServerMessage =
       type: "aria_announce";
       priority: "polite" | "assertive";
       text: string;
+    }
+  | {
+      type: "watcher_event";
+      decision: "INTERRUPT_NOW" | "QUEUE" | "DROP";
+      category: string;
+      text: string;
+      triggered_action?: string;
     }
   | {
       type: "pong";

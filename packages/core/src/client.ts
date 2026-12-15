@@ -23,12 +23,19 @@ export interface SessionClientOptions {
   backendUrl: string;
   platform: MeetingState["platform"];
   verbosity?: VerbosityLevel;
+  userName?: string;
   byok?: ByokConfig;
   onStatusChange?: (status: ConnectionStatus, detail?: string) => void;
   onSessionReady?: (info: { active_provider: string; active_model: string }) => void;
   onGestureResult?: (requestId: string, result: GestureClassification) => void;
   onOrchestratorReply?: (requestId: string, reply: OrchestratorReply) => void;
   onPendingConfirmation?: (confirmation: PendingConfirmationInfo | null) => void;
+  onWatcherEvent?: (event: {
+    decision: "INTERRUPT_NOW" | "QUEUE" | "DROP";
+    category: string;
+    text: string;
+    triggered_action?: string;
+  }) => void;
   onAdapterRpc?: (
     method: AdapterRpcMethod,
     params: Record<string, unknown>
@@ -53,12 +60,14 @@ export class VirtuableSessionClient {
   private destroyed = false;
   private byok?: ByokConfig;
   private verbosity: VerbosityLevel;
+  private userName: string;
   private calibrationCache: CalibrationExample[] = [];
 
   constructor(private readonly options: SessionClientOptions) {
     this.sessionId = generateSessionId();
     this.byok = options.byok;
     this.verbosity = options.verbosity ?? "balanced";
+    this.userName = options.userName ?? "Neel";
   }
 
   public getStatus(): ConnectionStatus {
@@ -74,6 +83,13 @@ export class VirtuableSessionClient {
 
   public setVerbosity(verbosity: VerbosityLevel): void {
     this.verbosity = verbosity;
+    if (this.status === "connected") {
+      this.sendHello();
+    }
+  }
+
+  public setUserName(userName: string): void {
+    this.userName = userName.trim() || "Neel";
     if (this.status === "connected") {
       this.sendHello();
     }
@@ -264,6 +280,7 @@ export class VirtuableSessionClient {
       session_id: this.sessionId,
       platform: this.options.platform,
       verbosity: this.verbosity,
+      user_name: this.userName,
       byok: this.byok,
     });
   }
@@ -295,6 +312,14 @@ export class VirtuableSessionClient {
         break;
       case "aria_announce":
         this.options.onAriaAnnounce?.(msg.priority, msg.text);
+        break;
+      case "watcher_event":
+        this.options.onWatcherEvent?.({
+          decision: msg.decision,
+          category: msg.category,
+          text: msg.text,
+          triggered_action: msg.triggered_action,
+        });
         break;
       case "error":
         this.options.onError?.(msg.code, msg.message);

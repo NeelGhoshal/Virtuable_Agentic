@@ -33,7 +33,7 @@ class Settings:
     min_gesture_interval_sec: float = float(os.getenv("MIN_GESTURE_INTERVAL_SEC", "1.0"))
     confirmation_ttl_sec: float = float(os.getenv("CONFIRMATION_TTL_SEC", "25.0"))
     vlm_timeout_sec: float = float(os.getenv("VLM_TIMEOUT_SEC", "12.0"))
-    server_version: str = "0.4.0-phase4"
+    server_version: str = "0.5.0-phase5"
 
     def resolve_default_provider(self) -> tuple[str, str]:
         """Pick configured VLM provider if key exists, otherwise fall back cleanly."""

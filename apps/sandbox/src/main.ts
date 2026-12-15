@@ -7,6 +7,7 @@ import type {
   CaptureMode,
   MeetingState,
   SttMode,
+  VerbosityLevel,
 } from "@virtuable/protocol";
 import { SAMPLE_SLIDES, SandboxMeetingAdapter } from "./sandboxAdapter";
 
@@ -69,6 +70,8 @@ const chatForm = el<HTMLFormElement>("chat-form");
 const chatInput = el<HTMLInputElement>("chat-input");
 const ariaLog = el<HTMLUListElement>("aria-log");
 
+const verbositySelect = el<HTMLSelectElement>("verbosity-mode");
+const userNameInput = el<HTMLInputElement>("user-name-input");
 const captureModeSelect = el<HTMLSelectElement>("capture-mode");
 const sttModeSelect = el<HTMLSelectElement>("stt-mode");
 const byokProviderSelect = el<HTMLSelectElement>("byok-provider");
@@ -134,6 +137,8 @@ function renderSlide(): void {
 const controller = new VirtuableController({
   adapter,
   backendUrl: "",
+  verbosity: verbositySelect.value as VerbosityLevel,
+  userName: userNameInput.value,
   byok: savedByok,
   callbacks: {
     onConnectionStatus: (status, detail) => {
@@ -204,6 +209,13 @@ const controller = new VirtuableController({
           ? "Requires Thumbs-Up Gesture"
           : "Confirm via Thumbs-Up, Voice, or Alt+Shift+Y"
       })`;
+    },
+    onWatcherEvent: (ev) => {
+      appendLog(
+        ariaLog,
+        `[WATCHER ${ev.decision} · ${ev.category}${ev.triggered_action ? ` -> ${ev.triggered_action}` : ""}] ${ev.text}`,
+        ev.decision === "INTERRUPT_NOW"
+      );
     },
     onStateChange: renderMeetingState,
     onAnnouncement: (a) => {
@@ -348,6 +360,18 @@ btnSimInjection.addEventListener("click", () => {
     "Simulated prompt injection received in chat. Treated strictly as untrusted data; no action executed.",
     "polite"
   );
+});
+
+verbositySelect.addEventListener("change", () => {
+  const level = verbositySelect.value as VerbosityLevel;
+  controller.setVerbosity(level);
+  controller.aria.announce(`Interrupt verbosity set to ${level}.`, "polite");
+});
+
+userNameInput.addEventListener("change", () => {
+  const name = userNameInput.value.trim() || "Neel";
+  controller.setUserName(name);
+  controller.aria.announce(`Mention name updated to ${name}.`, "polite");
 });
 
 captureModeSelect.addEventListener("change", () => {
