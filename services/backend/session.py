@@ -59,6 +59,7 @@ class MeetingSession:
     calibration: list[CalibrationExample] = field(default_factory=list)
     captions: Deque[CaptionEvent] = field(default_factory=lambda: deque(maxlen=200))
     chat_messages: Deque[ChatMessageEvent] = field(default_factory=lambda: deque(maxlen=100))
+    episodic_summaries: list[str] = field(default_factory=list)
     armed_triggers: list[ArmedTrigger] = field(default_factory=list)
     pending_action: Optional[PendingAction] = None
     created_at: float = field(default_factory=time.monotonic)
@@ -171,6 +172,60 @@ class MeetingSession:
         self.captions.clear()
         self.chat_messages.clear()
         self.calibration.clear()
+        self.episodic_summaries.clear()
+
+    def record_caption(self, caption: CaptionEvent) -> None:
+        """
+        Store a live caption while deduplicating incremental revisions
+        (e.g. Meet revising the same utterance token-by-token).
+        """
+        text = caption.text.strip()
+        if not text:
+            return
+        clean = caption.model_copy(update={"text": text})
+
+        # Update existing caption with same id in place
+        for idx in range(len(self.captions) - 1, max(-1, len(self.captions) - 10), -1):
+            if self.captions[idx].id == clean.id:
+                self.captions[idx] = clean
+                return
+
+        # Merge incremental prefix updates from same speaker within 4 seconds
+        if self.captions:
+            prev = self.captions[-1]
+            same_speaker = prev.speaker.strip().lower() == clean.speaker.strip().lower()
+            within_window = abs(clean.timestamp_ms - prev.timestamp_ms) <= 4000
+            if same_speaker and within_window:
+                prev_low = prev.text.lower()
+                new_low = clean.text.lower()
+                if new_low == prev_low:
+                    return
+                if new_low.startswith(prev_low):
+                    self.captions[-1] = clean
+                    return
+
+        # Compact oldest slice into an episodic summary before deque drops it
+        if len(self.captions) >= self.captions.maxlen:
+            evicted = [self.captions.popleft() for _ in range(25)]
+            speakers = sorted({c.speaker for c in evicted})
+            snippet = " ".join(f"{c.speaker}: {c.text}" for c in evicted[:6])[:350]
+            self.episodic_summaries.append(
+                f"Earlier segment ({', '.join(speakers)}): {snippet}"
+            )
+            if len(self.episodic_summaries) > 12:
+                self.episodic_summaries.pop(0)
+
+        self.captions.append(clean)
+
+    def record_chat(self, message: ChatMessageEvent) -> None:
+        text = message.text.strip()
+        if not text:
+            return
+        clean = message.model_copy(update={"text": text})
+        for existing in list(self.chat_messages)[-10:]:
+            if existing.id == clean.id:
+                return
+        self.chat_messages.append(clean)
 
 
 class SessionManager:

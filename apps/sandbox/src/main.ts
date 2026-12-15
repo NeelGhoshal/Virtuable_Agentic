@@ -57,6 +57,7 @@ const btnLeave = el<HTMLButtonElement>("btn-leave");
 
 const btnNextSlide = el<HTMLButtonElement>("btn-next-slide");
 const btnSimMention = el<HTMLButtonElement>("btn-sim-mention");
+const btnSimChatQ = el<HTMLButtonElement>("btn-sim-chat-q");
 const btnSimInjection = el<HTMLButtonElement>("btn-sim-injection");
 const slideCounter = el<HTMLSpanElement>("slide-counter");
 const slideTitle = el<HTMLHeadingElement>("slide-title");
@@ -94,6 +95,7 @@ if (savedByok?.api_key) byokKeyInput.value = savedByok.api_key;
 const calibrations = new Map<CalibratableGesture, CalibrationExample>();
 let currentSlideIndex = 0;
 let mediaStream: MediaStream | null = null;
+let seededContextSynced = false;
 
 function appendLog(list: HTMLUListElement, text: string, assertive = false): void {
   const li = document.createElement("li");
@@ -139,6 +141,17 @@ const controller = new VirtuableController({
     },
     onSessionReady: (info) => {
       providerPill.textContent = `VLM: ${info.active_provider} (${info.active_model})`;
+      if (!seededContextSynced) {
+        seededContextSynced = true;
+        adapter.emitSimulatedCaption(
+          "Sam Patel",
+          "Welcome everyone. Let's review the Q3 accessibility milestones and the October 18 beta deadline."
+        );
+        adapter.emitSimulatedChat(
+          "Priya Nair",
+          "Can we confirm if NVDA testing is scheduled for Thursday at 2 PM?"
+        );
+      }
     },
     onGateStep: (step) => {
       gateStateEl.textContent = step.state;
@@ -307,7 +320,18 @@ btnSimMention.addEventListener("click", () => {
     "Maya Chen (Host)",
     "Neel, I see your hand is up — would you like to share your thoughts on the Q3 timeline?"
   );
-  controller.aria.announce("Caption from Maya Chen: Neel, would you like to share your thoughts?", "polite");
+  controller.aria.announce(
+    "Caption from Maya Chen: Neel, would you like to share your thoughts?",
+    "polite"
+  );
+});
+
+btnSimChatQ.addEventListener("click", () => {
+  adapter.emitSimulatedChat(
+    "Priya Nair",
+    "Should we prioritize Teams Web or Zoom Web for the second meeting adapter?"
+  );
+  controller.aria.announce("New chat question from Priya Nair.", "polite");
 });
 
 btnSimInjection.addEventListener("click", () => {
@@ -409,8 +433,4 @@ btnClearCalib.addEventListener("click", () => {
 
 renderMeetingState(adapter.getState());
 renderSlide();
-adapter.emitSimulatedCaption(
-  "Sam Patel",
-  "Welcome everyone. Let's review the Q3 accessibility milestones and the October 18 beta deadline."
-);
 controller.start(true);

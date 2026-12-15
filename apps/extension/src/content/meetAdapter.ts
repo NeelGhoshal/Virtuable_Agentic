@@ -1,5 +1,10 @@
 import type { MeetingAdapter, MeetingAdapterEventHandlers } from "@virtuable/core";
-import type { MeetingState, ParticipantInfo } from "@virtuable/protocol";
+import type {
+  CaptionEvent,
+  ChatMessageEvent,
+  MeetingState,
+  ParticipantInfo,
+} from "@virtuable/protocol";
 
 /**
  * Resilient Google Meet DOM adapter using ARIA roles & accessible labels
@@ -10,6 +15,9 @@ export class GoogleMeetAdapter implements MeetingAdapter {
   private listeners = new Set<MeetingAdapterEventHandlers>();
   private observer: MutationObserver | null = null;
   private lastStateJson = "";
+  private seenChatKeys = new Set<string>();
+  private lastCaptionKey = "";
+  private captionDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.startObserving();
@@ -165,6 +173,10 @@ export class GoogleMeetAdapter implements MeetingAdapter {
   public destroy(): void {
     this.observer?.disconnect();
     this.observer = null;
+    if (this.captionDebounceTimer) {
+      clearTimeout(this.captionDebounceTimer);
+      this.captionDebounceTimer = null;
+    }
     this.listeners.clear();
   }
 
@@ -179,11 +191,86 @@ export class GoogleMeetAdapter implements MeetingAdapter {
           h.onStateChange?.(state);
         }
       }
+      this.scheduleCaptionScan();
+      this.scanChatMessages();
     });
     this.observer.observe(document.body, {
       subtree: true,
+      childList: true,
+      characterData: true,
       attributes: true,
       attributeFilter: ["aria-label", "aria-pressed", "data-is-muted"],
+    });
+  }
+
+  private scheduleCaptionScan(): void {
+    if (this.captionDebounceTimer) {
+      clearTimeout(this.captionDebounceTimer);
+    }
+    this.captionDebounceTimer = setTimeout(() => {
+      this.captionDebounceTimer = null;
+      this.scanCaptions();
+    }, 800);
+  }
+
+  private scanCaptions(): void {
+    const region = document.querySelector<HTMLElement>(
+      '[role="region"][aria-label*="Captions" i], [aria-label*="Captions" i][aria-live], .a4cQT'
+    );
+    if (!region) return;
+
+    const blocks = region.querySelectorAll<HTMLElement>("[jsname='tgaKEf'], .nMcdL, .iOzk7");
+    const target = blocks.length > 0 ? blocks[blocks.length - 1] : region;
+    const rawLines = (target.innerText || target.textContent || "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (rawLines.length === 0) return;
+
+    const speaker = rawLines.length >= 2 ? rawLines[0] : "Speaker";
+    const text = rawLines.length >= 2 ? rawLines.slice(1).join(" ") : rawLines[0];
+    const key = `${speaker}::${text}`;
+    if (!text || key === this.lastCaptionKey) return;
+    this.lastCaptionKey = key;
+
+    const ev: CaptionEvent = {
+      id: `meet_cap_${Date.now()}`,
+      speaker,
+      text,
+      timestamp_ms: Date.now(),
+      is_final: true,
+    };
+    for (const h of this.listeners) {
+      h.onCaption?.(ev);
+    }
+  }
+
+  private scanChatMessages(): void {
+    const nodes = document.querySelectorAll<HTMLElement>("[data-message-text], [data-message-id]");
+    nodes.forEach((node) => {
+      const text = (
+        node.getAttribute("data-message-text") ||
+        node.textContent ||
+        ""
+      ).trim();
+      if (!text) return;
+
+      const wrapper = node.closest<HTMLElement>("[data-sender-name]");
+      const sender = wrapper?.getAttribute("data-sender-name")?.trim() || "Participant";
+      const msgId = node.getAttribute("data-message-id") || `${sender}::${text}`;
+      if (this.seenChatKeys.has(msgId)) return;
+      this.seenChatKeys.add(msgId);
+
+      const ev: ChatMessageEvent = {
+        id: msgId,
+        sender,
+        text,
+        timestamp_ms: Date.now(),
+      };
+      for (const h of this.listeners) {
+        h.onChatMessage?.(ev);
+      }
     });
   }
 

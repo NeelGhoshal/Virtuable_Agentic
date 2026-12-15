@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .agents.context import ContextAgent
 from .agents.gesture_vlm import GestureVLMClassifier
 from .agents.orchestrator import VoiceOrchestratorAgent
 from .agents.stt import GroqWhisperSTT
@@ -31,7 +32,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SANDBOX_DIST = REPO_ROOT / "apps" / "sandbox" / "dist"
 
 session_manager = SessionManager(max_sessions=settings.max_concurrent_sessions)
-control_service = MeetingControlService(session_manager)
+context_agent = ContextAgent(settings)
+control_service = MeetingControlService(session_manager, context_agent=context_agent)
 mcp_server = create_mcp_server(control_service)
 gesture_classifier = GestureVLMClassifier(settings)
 orchestrator_agent = VoiceOrchestratorAgent(control_service, settings)
@@ -43,6 +45,7 @@ async def lifespan(_app: FastAPI):
     yield
     await gesture_classifier.close()
     await orchestrator_agent.close()
+    await context_agent.close()
     await stt_service.close()
 
 
@@ -317,7 +320,7 @@ async def session_ws(
                 cap_raw = msg.get("caption")
                 if isinstance(cap_raw, dict):
                     try:
-                        session.captions.append(CaptionEvent(**cap_raw))
+                        session.record_caption(CaptionEvent(**cap_raw))
                     except Exception:
                         pass
 
@@ -325,7 +328,7 @@ async def session_ws(
                 chat_raw = msg.get("message")
                 if isinstance(chat_raw, dict):
                     try:
-                        session.chat_messages.append(ChatMessageEvent(**chat_raw))
+                        session.record_chat(ChatMessageEvent(**chat_raw))
                     except Exception:
                         pass
 

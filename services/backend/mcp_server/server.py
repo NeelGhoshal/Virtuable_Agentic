@@ -4,6 +4,7 @@ from typing import Any, Optional
 
 from mcp.server.fastmcp import FastMCP
 
+from ..agents.context import ContextAgent, SourceFilter
 from ..models import MeetingState
 from ..session import MeetingSession, SessionManager
 
@@ -32,8 +33,29 @@ class MeetingControlService:
     never touching platform DOM selectors.
     """
 
-    def __init__(self, sessions: SessionManager) -> None:
+    def __init__(
+        self,
+        sessions: SessionManager,
+        context_agent: Optional[ContextAgent] = None,
+    ) -> None:
         self._sessions = sessions
+        self._context_agent = context_agent or ContextAgent()
+
+    async def query_meeting_context(
+        self,
+        session_id: str,
+        question: str,
+        window_minutes: int = 10,
+        source_filter: SourceFilter = "all",
+    ) -> dict[str, Any]:
+        """Read-only Context Agent tool querying rolling captions and chat memory."""
+        session = self._require_session(session_id)
+        return await self._context_agent.answer_question(
+            session=session,
+            question=question,
+            window_minutes=window_minutes,
+            source_filter=source_filter,
+        )
 
     def _require_session(self, session_id: str) -> MeetingSession:
         session = self._sessions.get(session_id)
@@ -301,5 +323,20 @@ def create_mcp_server(control_service: MeetingControlService) -> FastMCP:
     ) -> dict[str, Any]:
         """Arm a temporary watcher trigger such as unmuting when the host calls on the user."""
         return await control_service.arm_trigger(session_id, condition, action, ttl_sec)
+
+    @mcp.tool()
+    async def query_meeting_context(
+        session_id: str,
+        question: str,
+        window_minutes: int = 10,
+        source_filter: SourceFilter = "all",
+    ) -> dict[str, Any]:
+        """Read-only: answer questions from rolling meeting captions and chat log (e.g. 'what did I miss?', 'what deadline did Sam mention?', 'what is in chat?')."""
+        return await control_service.query_meeting_context(
+            session_id=session_id,
+            question=question,
+            window_minutes=window_minutes,
+            source_filter=source_filter,
+        )
 
     return mcp
