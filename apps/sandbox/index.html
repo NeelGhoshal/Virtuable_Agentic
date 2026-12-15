@@ -3,237 +3,605 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Virtuable Agentic — Accessible Meeting Sandbox</title>
+    <title>Virtuable Agentic — Accessible Meeting Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
-    <a class="skip-link" href="#main-controls">Skip to meeting controls</a>
+    <a class="skip-link" href="#meeting-dock">Skip to meeting controls</a>
 
-    <header class="topbar" role="banner">
-      <div>
-        <h1>Virtuable Agentic <span class="badge">Prop Meeting Sandbox</span></h1>
-        <p class="subtitle">
-          VLM-Only Gesture Pipeline (Option A: Zero-ML Pixel Gate &rarr; 256&times;256 ROI &rarr; Constrained Cloud VLM)
-        </p>
+    <!-- Top Navigation Bar -->
+    <header class="app-header" role="banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M12 3C7.03 3 3 7.03 3 12s4.03 9 9 9 9-4.03 9-9"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M8.5 11.5L11.5 15L20 5.5"
+              stroke="#38bdf8"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">
+            Virtuable <span class="brand-accent">Agentic</span>
+            <span class="env-badge">Sandbox</span>
+          </h1>
+          <p class="brand-sub">Hands-Free VLM Gestures &middot; MCP Controls &middot; Screen-Reader Native</p>
+        </div>
       </div>
-      <div class="status-group" aria-label="Backend connection status">
-        <span id="conn-pill" class="pill pill-warn">Connecting...</span>
-        <span id="provider-pill" class="pill pill-muted">Provider: —</span>
+
+      <div class="header-actions">
+        <div class="status-cluster" aria-label="Connection and model status">
+          <span id="conn-pill" class="status-pill is-warn">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="conn-text">Connecting...</span>
+          </span>
+          <span id="provider-pill" class="meta-pill">VLM: —</span>
+        </div>
+
+        <div class="a11y-toggles" role="group" aria-label="Display accessibility options">
+          <button
+            id="btn-large-text"
+            type="button"
+            class="icon-chip"
+            aria-pressed="false"
+            title="Toggle Large Text for Low Vision"
+          >
+            A+
+          </button>
+          <button
+            id="btn-high-contrast"
+            type="button"
+            class="icon-chip"
+            aria-pressed="false"
+            title="Toggle High Contrast Mode"
+          >
+            Contrast
+          </button>
+        </div>
       </div>
     </header>
 
-    <main class="layout" id="main-controls">
-      <!-- Left Column: Webcam + Motion Gate + Meeting Controls -->
-      <section class="card" aria-labelledby="cam-heading">
-        <div class="card-header">
-          <h2 id="cam-heading">Camera &amp; Zero-ML Motion Gate</h2>
-          <div class="btn-row">
-            <button id="btn-start-cam" type="button" class="btn btn-primary">Start Camera</button>
-            <button id="btn-snap-gesture" type="button" class="btn">Snap Gesture (Alt+Shift+G)</button>
+    <!-- Main Asymmetric Meeting Workspace -->
+    <main class="workspace">
+      <!-- LEFT: Primary Meeting Stage -->
+      <section class="stage-column" aria-label="Active meeting stage">
+        <!-- Pending Confirmation Banner (High-Priority Safety Gate) -->
+        <div id="pending-banner" class="confirm-banner" hidden role="alert">
+          <div class="confirm-banner-head">
+            <span class="confirm-shield" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 3l7 3v6c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V6l7-3z"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <div>
+              <div class="confirm-title">Action Awaiting Confirmation</div>
+              <div id="pending-text" class="confirm-desc"></div>
+            </div>
           </div>
-        </div>
-
-        <div class="video-stage">
-          <video id="webcam-video" autoplay playsinline muted aria-label="Your webcam preview"></video>
-          <div id="roi-box" class="roi-overlay" hidden aria-hidden="true"></div>
-          <div id="cam-placeholder" class="placeholder">
-            Click <strong>Start Camera</strong> to enable VLM gesture detection.
-            <br />
-            Keyboard fallbacks work anytime: <code>Alt+Shift+M</code> (Mute), <code>Alt+Shift+H</code> (Hand), <code>Escape</code> (Cancel).
-          </div>
-        </div>
-
-        <div class="gate-telemetry" aria-label="Motion gate diagnostics">
-          <div><span class="label">Gate State</span><strong id="gate-state">IDLE</strong></div>
-          <div><span class="label">BG Diff</span><strong id="gate-diff">0.0%</strong></div>
-          <div><span class="label">Steady Hold</span><strong id="gate-steady">0 ms</strong></div>
-          <div><span class="label">Last VLM Latency</span><strong id="vlm-latency">—</strong></div>
-        </div>
-
-        <div class="last-result" id="last-vlm-result">
-          <strong>Last VLM Classification:</strong> Waiting for held gesture...
-        </div>
-
-        <div class="subpanel" aria-label="Voice Orchestrator and MCP controls">
-          <div class="card-header">
-            <h3>Voice Orchestrator (MCP Tool-Use)</h3>
-            <button id="btn-ptt" type="button" class="btn btn-primary">
-              Push-to-Talk (Alt+Shift+V)
+          <div class="confirm-actions">
+            <button id="btn-confirm-kbd" type="button" class="btn btn-primary btn-sm">
+              Confirm (Alt+Shift+Y)
+            </button>
+            <button id="btn-confirm-gesture-sim" type="button" class="btn btn-emerald btn-sm">
+              Sim Thumbs-Up
+            </button>
+            <button id="btn-cancel-pending" type="button" class="btn btn-ghost btn-sm">
+              Cancel (Esc)
             </button>
           </div>
-          <form id="voice-form" class="chat-form">
-            <label for="voice-input" class="sr-only">Type or speak a voice orchestrator command</label>
+        </div>
+
+        <!-- Primary Shared Slide Stage + Docked Camera Strip -->
+        <div class="stage-grid">
+          <!-- Shared Presentation Card -->
+          <article class="slide-stage" aria-label="Shared presentation slide">
+            <div class="slide-topbar">
+              <div class="slide-presenter">
+                <span class="live-tag">LIVE SHARE</span>
+                <span>Sam Patel is presenting</span>
+              </div>
+              <div class="slide-nav">
+                <span id="slide-counter" class="mono-pill">Slide 1 / 3</span>
+                <button id="btn-next-slide" type="button" class="btn btn-sm btn-ghost">
+                  Next Slide &rarr;
+                </button>
+              </div>
+            </div>
+
+            <div class="slide-canvas-view">
+              <h2 id="slide-title" class="slide-heading">Q3 Accessibility Initiative</h2>
+              <div id="slide-body" class="slide-content"></div>
+            </div>
+
+            <div class="slide-action-bar">
+              <button
+                type="button"
+                class="btn btn-sm btn-primary"
+                data-quick-cmd="Describe this slide"
+              >
+                Describe Slide (VLM)
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                data-quick-cmd="What are the numbers on the chart?"
+              >
+                Read Chart Values
+              </button>
+              <button
+                id="btn-sim-mention"
+                type="button"
+                class="btn btn-sm btn-ghost"
+              >
+                Sim Host Mention
+              </button>
+              <button
+                id="btn-sim-chat-q"
+                type="button"
+                class="btn btn-sm btn-ghost"
+              >
+                Sim Chat Question
+              </button>
+              <button
+                id="btn-sim-injection"
+                type="button"
+                class="btn btn-sm btn-amber"
+              >
+                Sim Prompt Injection
+              </button>
+            </div>
+          </article>
+
+          <!-- Self-View Camera & Zero-ML Motion Gate Card -->
+          <section class="camera-card" aria-labelledby="cam-heading">
+            <div class="camera-card-head">
+              <h2 id="cam-heading">Gesture Camera</h2>
+              <span id="gate-badge" class="gate-badge is-idle">IDLE</span>
+            </div>
+
+            <div class="video-frame">
+              <video
+                id="webcam-video"
+                autoplay
+                playsinline
+                muted
+                aria-label="Your webcam preview for VLM gesture detection"
+              ></video>
+              <div id="roi-box" class="roi-overlay" hidden aria-hidden="true"></div>
+              <div id="cam-placeholder" class="cam-empty">
+                <div class="cam-empty-icon" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="13" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8" />
+                    <path d="M16 10l5-3v10l-5-3v-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                  </svg>
+                </div>
+                <p>Camera off</p>
+                <button id="btn-start-cam" type="button" class="btn btn-primary btn-sm">
+                  Start Gesture Camera
+                </button>
+              </div>
+            </div>
+
+            <!-- Hold Progress Bar -->
+            <div class="hold-meter-wrap" aria-hidden="true">
+              <div id="steady-progress" class="hold-meter-fill"></div>
+            </div>
+
+            <!-- Compact Diagnostics -->
+            <div class="telemetry-strip" aria-label="Motion gate diagnostics">
+              <div>
+                <span class="t-label">Gate</span>
+                <strong id="gate-state" class="mono">IDLE</strong>
+              </div>
+              <div>
+                <span class="t-label">Motion</span>
+                <strong id="gate-diff" class="mono">0.0%</strong>
+              </div>
+              <div>
+                <span class="t-label">Hold</span>
+                <strong id="gate-steady" class="mono">0 ms</strong>
+              </div>
+              <div>
+                <span class="t-label">VLM</span>
+                <strong id="vlm-latency" class="mono">—</strong>
+              </div>
+            </div>
+
+            <div id="last-vlm-result" class="vlm-readout">
+              Hold Fist (Mute), Palm (Hand), Thumbs Up/Down, or Peace (Voice) for 0.4s.
+            </div>
+          </section>
+        </div>
+
+        <!-- Participant Roster Strip -->
+        <div class="roster-strip" aria-label="Meeting participants">
+          <div class="roster-chip">
+            <span class="avatar avatar-host" aria-hidden="true">MC</span>
+            <div>
+              <strong>Maya Chen</strong>
+              <span>Host</span>
+            </div>
+          </div>
+          <div class="roster-chip">
+            <span class="avatar avatar-presenter" aria-hidden="true">SP</span>
+            <div>
+              <strong>Sam Patel</strong>
+              <span>Presenting</span>
+            </div>
+          </div>
+          <div class="roster-chip is-you">
+            <span class="avatar avatar-you" aria-hidden="true">NG</span>
+            <div>
+              <strong id="you-display-name">Neel Ghoshal (You)</strong>
+              <span id="you-status-label">Muted &middot; Hand lowered</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Accessible Meeting Control Dock -->
+        <nav id="meeting-dock" class="meeting-dock" role="toolbar" aria-label="Primary meeting controls">
+          <button
+            id="btn-mute"
+            type="button"
+            class="dock-btn"
+            aria-pressed="true"
+            title="Toggle Microphone (Alt+Shift+M)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="2" />
+              <path d="M5 11a7 7 0 0014 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span id="btn-mute-label">Muted</span>
+          </button>
+
+          <button
+            id="btn-hand"
+            type="button"
+            class="dock-btn"
+            aria-pressed="false"
+            title="Raise or Lower Hand (Alt+Shift+H)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M18 11V6a1.5 1.5 0 00-3 0v3M15 9V4.5a1.5 1.5 0 00-3 0V9M12 9V5.5a1.5 1.5 0 00-3 0V11M9 11V8a1.5 1.5 0 00-3 0v6a6 6 0 0012 0v-3z"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span id="btn-hand-label">Raise Hand</span>
+          </button>
+
+          <button
+            id="btn-camera-state"
+            type="button"
+            class="dock-btn"
+            aria-pressed="false"
+            title="Toggle Gesture Camera"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="6" width="13" height="12" rx="2.5" stroke="currentColor" stroke-width="2" />
+              <path d="M16 10l5-3v10l-5-3v-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+            <span id="btn-cam-label">Cam Off</span>
+          </button>
+
+          <button
+            id="btn-ptt"
+            type="button"
+            class="dock-btn dock-btn-voice"
+            title="Push-to-Talk Voice Orchestrator (Alt+Shift+V)"
+          >
+            <span class="voice-pulse" aria-hidden="true"></span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3v18M8 7v10M16 7v10M4 10v4M20 10v4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+            </svg>
+            <span id="btn-ptt-label">Voice (Alt+Shift+V)</span>
+          </button>
+
+          <button
+            id="btn-snap-gesture"
+            type="button"
+            class="dock-btn"
+            title="Capture Gesture Snapshot Now (Alt+Shift+G)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" />
+              <path d="M4 8V6a2 2 0 012-2h2M20 8V6a2 2 0 00-2-2h-2M4 16v2a2 2 0 002 2h2M20 16v2a2 2 0 01-2 2h-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span>Snap VLM</span>
+          </button>
+
+          <button
+            id="btn-leave"
+            type="button"
+            class="dock-btn dock-btn-danger"
+            title="Leave Call (Requires Confirming Gesture)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 15c3.5-3 12.5-3 16 0M9 14l-2 4M15 14l2 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span>Leave</span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- RIGHT: Tabbed Accessible Companion Rail -->
+      <aside class="companion-rail" aria-label="Virtuable AI companion panel">
+        <div class="tab-bar" role="tablist" aria-label="Companion views">
+          <button
+            id="tab-assistant"
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-assistant"
+          >
+            Assistant
+          </button>
+          <button
+            id="tab-transcript"
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-transcript"
+          >
+            Transcript
+          </button>
+          <button
+            id="tab-calibrate"
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-calibrate"
+          >
+            Calibrate &amp; AI
+          </button>
+          <button
+            id="tab-eval"
+            type="button"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-eval"
+          >
+            Evaluate
+          </button>
+        </div>
+
+        <!-- TAB 1: Voice Orchestrator & Screen Reader Live Feed -->
+        <section id="panel-assistant" class="tab-panel" role="tabpanel" aria-labelledby="tab-assistant">
+          <form id="voice-form" class="command-bar">
+            <label for="voice-input" class="sr-only">Ask Virtuable or issue a meeting command</label>
             <input
               id="voice-input"
               type="text"
-              placeholder="Say or type: 'Who's here?' or 'Send I'll take that to chat'..."
+              placeholder="Ask or command: 'Who's here?', 'What did I miss?'..."
             />
-            <button type="submit" class="btn">Run</button>
+            <button type="submit" class="btn btn-primary btn-sm">Run</button>
           </form>
-          <div class="btn-row">
-            <button type="button" class="btn btn-sm" data-quick-cmd="Who's here?">Who's here?</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="Describe this slide">Describe Slide</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="What are the numbers on the chart?">Read Chart</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="What did I miss in the last 5 minutes?">What did I miss?</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="What deadline did Sam mention?">Sam's deadline?</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="What's the question in chat?">Chat question?</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="Any updates?">Any updates?</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="Send 'I'll take that action item' to chat">Draft Chat</button>
-            <button type="button" class="btn btn-sm" data-quick-cmd="Raise my hand and unmute me when the host calls on me">Hand + Trigger</button>
-            <button type="button" class="btn btn-sm btn-danger" data-quick-cmd="Leave the meeting">Leave (Gesture Gate)</button>
-          </div>
-          <div id="pending-banner" class="last-result" hidden role="alert">
-            <div id="pending-text"></div>
-            <div class="btn-row" style="margin-top: 0.4rem">
-              <button id="btn-confirm-kbd" type="button" class="btn btn-sm btn-primary">Confirm (Alt+Shift+Y)</button>
-              <button id="btn-confirm-gesture-sim" type="button" class="btn btn-sm">Sim Thumbs-Up Confirm</button>
-              <button id="btn-cancel-pending" type="button" class="btn btn-sm btn-warn">Cancel (Esc)</button>
+
+          <div class="quick-section">
+            <div class="section-label">Quick MCP Commands</div>
+            <div class="chip-grid">
+              <button type="button" class="cmd-chip" data-quick-cmd="Who's here?">Who's here?</button>
+              <button type="button" class="cmd-chip" data-quick-cmd="What did I miss in the last 5 minutes?">What did I miss?</button>
+              <button type="button" class="cmd-chip" data-quick-cmd="What deadline did Sam mention?">Sam's deadline?</button>
+              <button type="button" class="cmd-chip" data-quick-cmd="What's the question in chat?">Chat question?</button>
+              <button type="button" class="cmd-chip" data-quick-cmd="Any updates?">Any updates?</button>
+              <button type="button" class="cmd-chip" data-quick-cmd="Send 'I'll take that action item' to chat">Draft Chat</button>
+              <button type="button" class="cmd-chip cmd-chip-accent" data-quick-cmd="Raise my hand and unmute me when the host calls on me">Hand + Auto-Unmute</button>
+              <button type="button" class="cmd-chip cmd-chip-danger" data-quick-cmd="Leave the meeting">Leave (Gesture Lock)</button>
             </div>
           </div>
-          <div id="orch-reply" class="last-result">
-            <strong>Orchestrator:</strong> Ready for voice commands via MCP.
-          </div>
-        </div>
 
-        <div class="controls-bar" role="toolbar" aria-label="Meeting controls">
-          <button id="btn-mute" type="button" class="btn btn-control" aria-pressed="true">
-            Mic: Muted
-          </button>
-          <button id="btn-hand" type="button" class="btn btn-control" aria-pressed="false">
-            Hand: Lowered
-          </button>
-          <button id="btn-camera-state" type="button" class="btn btn-control" aria-pressed="false">
-            Cam: Off
-          </button>
-          <button id="btn-draft-chat" type="button" class="btn btn-control">
-            Test Draft Chat
-          </button>
-          <button id="btn-leave" type="button" class="btn btn-danger">
-            Leave Call (Confirm)
-          </button>
-        </div>
-      </section>
-
-      <!-- Middle Column: Mock Shared Slide + Captions + Chat -->
-      <section class="card" aria-labelledby="stage-heading">
-        <div class="card-header">
-          <h2 id="stage-heading">Simulated Meeting Stage</h2>
-          <div class="btn-row">
-            <button id="btn-next-slide" type="button" class="btn">Next Slide</button>
-            <button id="btn-sim-mention" type="button" class="btn">Sim Host Mention</button>
-            <button id="btn-sim-chat-q" type="button" class="btn">Sim Chat Question</button>
-            <button id="btn-sim-injection" type="button" class="btn btn-warn">Sim Injection Chat</button>
+          <div id="orch-reply" class="response-card" aria-live="off">
+            <div class="response-eyebrow">MCP Orchestrator</div>
+            <p class="response-body">Ready for voice commands, slide descriptions, or context questions.</p>
           </div>
-        </div>
 
-        <article class="slide-frame" aria-label="Shared presentation slide">
-          <div class="slide-meta">
-            <span id="slide-counter">Slide 1 / 3</span>
-            <span>Presenter: Sam Patel</span>
+          <div class="feed-block">
+            <div class="feed-header">
+              <span class="section-label">Screen Reader (ARIA Live) &amp; Watcher Feed</span>
+              <span class="kbd-hint">Esc to silence</span>
+            </div>
+            <ul id="aria-log" class="feed-list" aria-label="Recent ARIA live announcements"></ul>
           </div>
-          <h3 id="slide-title">Q3 Accessibility Initiative</h3>
-          <div id="slide-body" class="slide-body"></div>
-        </article>
+        </section>
 
-        <div class="split-panels">
-          <div class="subpanel">
-            <h3>Live Captions (Simulated)</h3>
-            <ul id="captions-list" class="log-list" aria-label="Meeting captions"></ul>
+        <!-- TAB 2: Live Captions & Meeting Chat -->
+        <section id="panel-transcript" class="tab-panel" role="tabpanel" aria-labelledby="tab-transcript" hidden>
+          <div class="feed-block">
+            <div class="feed-header">
+              <span class="section-label">Live Captions (Context Agent Input)</span>
+            </div>
+            <ul id="captions-list" class="feed-list" aria-label="Meeting captions"></ul>
           </div>
-          <div class="subpanel">
-            <h3>Meeting Chat</h3>
-            <ul id="chat-list" class="log-list" aria-label="Meeting chat messages"></ul>
-            <form id="chat-form" class="chat-form">
+
+          <div class="feed-block">
+            <div class="feed-header">
+              <span class="section-label">Meeting Chat (Confirm-Gated)</span>
+              <button id="btn-draft-chat" type="button" class="btn btn-sm btn-ghost">Quick Draft</button>
+            </div>
+            <ul id="chat-list" class="feed-list" aria-label="Meeting chat messages"></ul>
+            <form id="chat-form" class="command-bar">
               <label for="chat-input" class="sr-only">Draft a chat message</label>
-              <input id="chat-input" type="text" placeholder="Type message (staged for confirmation)..." />
-              <button type="submit" class="btn">Stage</button>
+              <input id="chat-input" type="text" placeholder="Draft message (read back before sending)..." />
+              <button type="submit" class="btn btn-primary btn-sm">Stage</button>
             </form>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Right Column: Calibration + BYOK + ARIA Log -->
-      <section class="card" aria-labelledby="settings-heading">
-        <h2 id="settings-heading">VLM Tuning, Calibration &amp; ARIA Log</h2>
+        <!-- TAB 3: Few-Shot Calibration & AI Provider Settings -->
+        <section id="panel-calibrate" class="tab-panel" role="tabpanel" aria-labelledby="tab-calibrate" hidden>
+          <div class="settings-card">
+            <div class="section-label">Watcher &amp; Voice Preferences</div>
+            <div class="field">
+              <label for="verbosity-mode">Interrupt Verbosity Policy</label>
+              <select id="verbosity-mode">
+                <option value="quiet">Quiet — Direct mentions &amp; armed triggers only</option>
+                <option value="balanced" selected>Balanced — Mentions + queued questions &amp; slides</option>
+                <option value="active">Active — Mentions + live slide notices + all chat</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="user-name-input">Your Name (for Mention Detection)</label>
+              <input id="user-name-input" type="text" value="Neel Ghoshal" />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="stt-mode">Speech-to-Text</label>
+                <select id="stt-mode">
+                  <option value="web_speech">Chrome Web Speech ($0)</option>
+                  <option value="groq_whisper">Groq Whisper Free</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="capture-mode">VLM Capture</label>
+                <select id="capture-mode">
+                  <option value="single">256&times;256 ROI</option>
+                  <option value="filmstrip">2&times;2 Filmstrip</option>
+                </select>
+              </div>
+            </div>
+          </div>
 
-        <fieldset class="settings-box">
-          <legend>Watcher Policy, Capture &amp; Provider</legend>
-          <div class="field">
-            <label for="verbosity-mode">Interrupt Verbosity Policy</label>
-            <select id="verbosity-mode">
-              <option value="quiet">Quiet (Direct mentions &amp; armed triggers only)</option>
-              <option value="balanced" selected>Balanced (Default: Mentions + queued questions/slides)</option>
-              <option value="active">Active (Mentions + live slide notices + all chat queued)</option>
-            </select>
+          <div class="settings-card">
+            <div class="feed-header">
+              <span class="section-label">Few-Shot Room Calibration</span>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-calib">Clear</button>
+            </div>
+            <p class="muted-note">
+              Start the camera, hold a gesture in your room lighting, and snap a reference frame to improve VLM accuracy.
+            </p>
+            <div class="calib-cards">
+              <button type="button" class="calib-card" data-calib="TOGGLE_MUTE">
+                <img class="calib-thumb" data-thumb="TOGGLE_MUTE" alt="" hidden />
+                <strong>Mute</strong>
+                <span>Closed Fist</span>
+              </button>
+              <button type="button" class="calib-card" data-calib="TOGGLE_HAND">
+                <img class="calib-thumb" data-thumb="TOGGLE_HAND" alt="" hidden />
+                <strong>Raise Hand</strong>
+                <span>Open Palm</span>
+              </button>
+              <button type="button" class="calib-card" data-calib="CONFIRM">
+                <img class="calib-thumb" data-thumb="CONFIRM" alt="" hidden />
+                <strong>Confirm</strong>
+                <span>Thumbs Up</span>
+              </button>
+              <button type="button" class="calib-card" data-calib="CANCEL">
+                <img class="calib-thumb" data-thumb="CANCEL" alt="" hidden />
+                <strong>Cancel</strong>
+                <span>Thumbs Down</span>
+              </button>
+              <button type="button" class="calib-card" data-calib="PUSH_TO_TALK">
+                <img class="calib-thumb" data-thumb="PUSH_TO_TALK" alt="" hidden />
+                <strong>Voice PTT</strong>
+                <span>Peace Sign</span>
+              </button>
+            </div>
+            <div id="calib-status" class="muted-note">0 calibration exemplars loaded.</div>
           </div>
-          <div class="field">
-            <label for="user-name-input">Your Name (for Mention &amp; Trigger Detection)</label>
-            <input id="user-name-input" type="text" value="Neel Ghoshal" />
-          </div>
-          <div class="field">
-            <label for="stt-mode">Speech-to-Text Engine (Free)</label>
-            <select id="stt-mode">
-              <option value="web_speech">Chrome Web Speech API (Browser-Native, $0)</option>
-              <option value="groq_whisper">Groq Whisper Free Tier (Cloud Audio)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="capture-mode">Capture Mode</label>
-            <select id="capture-mode">
-              <option value="single">Single 256&times;256 ROI Crop (Fastest)</option>
-              <option value="filmstrip">2&times;2 Temporal Filmstrip (Motion Gestures)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="byok-provider">VLM Provider</label>
-            <select id="byok-provider">
-              <option value="">Server Default (Render Env)</option>
-              <option value="gemini">Google Gemini Free Tier (BYOK)</option>
-              <option value="groq">Groq Vision Free Tier (BYOK)</option>
-              <option value="openrouter">OpenRouter Free Tier (BYOK)</option>
-              <option value="mock">Demo Mock (Offline / No Key)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="byok-key">Free API Key (Stored Only in Browser)</label>
-            <input id="byok-key" type="password" placeholder="Paste Gemini or Groq key..." autocomplete="off" />
-          </div>
-          <button id="btn-save-byok" type="button" class="btn btn-primary">Apply Provider Settings</button>
-        </fieldset>
 
-        <fieldset class="settings-box">
-          <legend>Few-Shot Gesture Calibration</legend>
-          <p class="hint">
-            Hold a gesture toward the camera and click capture to send your room-lighting exemplar to the VLM.
-          </p>
-          <div class="calib-grid">
-            <button type="button" class="btn btn-sm" data-calib="TOGGLE_MUTE">Calibrate Mute (Fist)</button>
-            <button type="button" class="btn btn-sm" data-calib="TOGGLE_HAND">Calibrate Hand (Palm)</button>
-            <button type="button" class="btn btn-sm" data-calib="CONFIRM">Calibrate Confirm (Thumb Up)</button>
-            <button type="button" class="btn btn-sm" data-calib="CANCEL">Calibrate Cancel (Thumb Down)</button>
-            <button type="button" class="btn btn-sm" data-calib="PUSH_TO_TALK">Calibrate Voice (Peace)</button>
-            <button type="button" class="btn btn-sm btn-warn" id="btn-clear-calib">Clear All</button>
+          <div class="settings-card">
+            <div class="section-label">Cloud VLM / LLM Provider (Optional BYOK)</div>
+            <div class="field">
+              <label for="byok-provider">Provider Override</label>
+              <select id="byok-provider">
+                <option value="">Server Default (Render .env)</option>
+                <option value="gemini">Google Gemini Free Tier (BYOK)</option>
+                <option value="groq">Groq Vision Free Tier (BYOK)</option>
+                <option value="openrouter">OpenRouter Free Tier (BYOK)</option>
+                <option value="mock">Demo Mock (Offline / No Key)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="byok-key">Free API Key (Stored Only in Browser)</label>
+              <input id="byok-key" type="password" placeholder="Paste Gemini or Groq key..." autocomplete="off" />
+            </div>
+            <button id="btn-save-byok" type="button" class="btn btn-primary btn-sm">
+              Apply Provider Settings
+            </button>
           </div>
-          <div id="calib-status" class="hint">0 calibration exemplars loaded.</div>
-        </fieldset>
+        </section>
 
-        <div class="subpanel">
-          <h3>Screen Reader (ARIA Live) Feed</h3>
-          <ul id="aria-log" class="log-list" aria-label="Recent ARIA live announcements"></ul>
-        </div>
+        <!-- TAB 4: Co-Design Evaluation Telemetry -->
+        <section id="panel-eval" class="tab-panel" role="tabpanel" aria-labelledby="tab-eval" hidden>
+          <div class="kpi-grid" aria-label="Live evaluation metrics">
+            <div class="kpi-card">
+              <span class="t-label">Median Action</span>
+              <strong id="kpi-latency" class="kpi-value mono">—</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="t-label">False Gestures</span>
+              <strong id="kpi-false" class="kpi-value mono">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="t-label">Alert Helpful %</span>
+              <strong id="kpi-helpful" class="kpi-value mono">—</strong>
+            </div>
+          </div>
 
-        <fieldset class="settings-box">
-          <legend>Evaluation Telemetry (Local Only)</legend>
-          <div id="telemetry-summary" class="hint">
-            Median action: — | False triggers: 0 | Interruption helpfulness: —
+          <div class="settings-card">
+            <div class="section-label">Co-Design Micro-Ratings (Local Only)</div>
+            <p class="muted-note">
+              Zero audio, video, or transcripts are uploaded. Export JSONL for your evaluation report.
+            </p>
+            <div class="rating-stack">
+              <button id="btn-rate-helpful" type="button" class="btn btn-emerald">
+                Last Interruption Was Helpful
+              </button>
+              <button id="btn-rate-annoying" type="button" class="btn btn-amber">
+                Last Interruption Was Annoying
+              </button>
+              <button id="btn-flag-false" type="button" class="btn btn-danger-outline">
+                Flag Last Gesture as False Trigger
+              </button>
+              <button id="btn-export-jsonl" type="button" class="btn btn-primary">
+                Export Telemetry JSONL
+              </button>
+            </div>
+            <div id="telemetry-summary" class="muted-note mono">
+              Waiting for session actions...
+            </div>
           </div>
-          <div class="btn-row">
-            <button id="btn-rate-helpful" type="button" class="btn btn-sm">Last Alert: Helpful</button>
-            <button id="btn-rate-annoying" type="button" class="btn btn-sm btn-warn">Last Alert: Annoying</button>
-            <button id="btn-flag-false" type="button" class="btn btn-sm btn-danger">Flag False Gesture</button>
-            <button id="btn-export-jsonl" type="button" class="btn btn-sm btn-primary">Export JSONL</button>
+
+          <div class="settings-card">
+            <div class="section-label">Offline Keyboard Fallbacks (&lt;50 ms)</div>
+            <ul class="shortcut-list">
+              <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> <span>Toggle Microphone</span></li>
+              <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> <span>Raise / Lower Hand</span></li>
+              <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> <span>Voice Orchestrator PTT</span></li>
+              <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> <span>Snap VLM Gesture</span></li>
+              <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> <span>Confirm Staged Action</span></li>
+              <li><kbd>Esc</kbd> <span>Cancel / Silence ARIA</span></li>
+            </ul>
           </div>
-        </fieldset>
-      </section>
+        </section>
+      </aside>
     </main>
 
     <script type="module" src="/src/main.ts"></script>

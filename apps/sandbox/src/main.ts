@@ -12,6 +12,7 @@ import type {
 import { SAMPLE_SLIDES, SandboxMeetingAdapter } from "./sandboxAdapter";
 
 const BYOK_STORAGE_KEY = "virtuable_sandbox_byok_v1";
+const A11Y_STORAGE_KEY = "virtuable_sandbox_a11y_v1";
 
 function loadSavedByok(): ByokConfig | undefined {
   try {
@@ -31,31 +32,64 @@ function saveByok(byok?: ByokConfig): void {
   localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(byok));
 }
 
+function loadA11yPrefs(): { largeText: boolean; highContrast: boolean } {
+  try {
+    const raw = localStorage.getItem(A11Y_STORAGE_KEY);
+    if (!raw) return { largeText: false, highContrast: false };
+    const parsed = JSON.parse(raw) as Partial<{ largeText: boolean; highContrast: boolean }>;
+    return {
+      largeText: Boolean(parsed.largeText),
+      highContrast: Boolean(parsed.highContrast),
+    };
+  } catch {
+    return { largeText: false, highContrast: false };
+  }
+}
+
+function saveA11yPrefs(prefs: { largeText: boolean; highContrast: boolean }): void {
+  localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify(prefs));
+}
+
 const el = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing element #${id}`);
   return node as T;
 };
 
+// Header & Accessibility Controls
 const connPill = el<HTMLSpanElement>("conn-pill");
+const connText = el<HTMLSpanElement>("conn-text");
 const providerPill = el<HTMLSpanElement>("provider-pill");
+const btnLargeText = el<HTMLButtonElement>("btn-large-text");
+const btnHighContrast = el<HTMLButtonElement>("btn-high-contrast");
+
+// Camera & Motion Gate
 const videoEl = el<HTMLVideoElement>("webcam-video");
 const roiOverlay = el<HTMLDivElement>("roi-box");
 const camPlaceholder = el<HTMLDivElement>("cam-placeholder");
+const gateBadge = el<HTMLSpanElement>("gate-badge");
+const steadyProgress = el<HTMLDivElement>("steady-progress");
 const gateStateEl = el<HTMLElement>("gate-state");
 const gateDiffEl = el<HTMLElement>("gate-diff");
 const gateSteadyEl = el<HTMLElement>("gate-steady");
 const vlmLatencyEl = el<HTMLElement>("vlm-latency");
 const lastVlmEl = el<HTMLDivElement>("last-vlm-result");
 
+// Meeting Dock & Roster
 const btnStartCam = el<HTMLButtonElement>("btn-start-cam");
 const btnSnapGesture = el<HTMLButtonElement>("btn-snap-gesture");
 const btnMute = el<HTMLButtonElement>("btn-mute");
+const btnMuteLabel = el<HTMLSpanElement>("btn-mute-label");
 const btnHand = el<HTMLButtonElement>("btn-hand");
+const btnHandLabel = el<HTMLSpanElement>("btn-hand-label");
 const btnCameraState = el<HTMLButtonElement>("btn-camera-state");
+const btnCamLabel = el<HTMLSpanElement>("btn-cam-label");
 const btnDraftChat = el<HTMLButtonElement>("btn-draft-chat");
 const btnLeave = el<HTMLButtonElement>("btn-leave");
+const youDisplayName = el<HTMLElement>("you-display-name");
+const youStatusLabel = el<HTMLElement>("you-status-label");
 
+// Slide & Sim Controls
 const btnNextSlide = el<HTMLButtonElement>("btn-next-slide");
 const btnSimMention = el<HTMLButtonElement>("btn-sim-mention");
 const btnSimChatQ = el<HTMLButtonElement>("btn-sim-chat-q");
@@ -64,12 +98,14 @@ const slideCounter = el<HTMLSpanElement>("slide-counter");
 const slideTitle = el<HTMLHeadingElement>("slide-title");
 const slideBody = el<HTMLDivElement>("slide-body");
 
+// Companion Feeds
 const captionsList = el<HTMLUListElement>("captions-list");
 const chatList = el<HTMLUListElement>("chat-list");
 const chatForm = el<HTMLFormElement>("chat-form");
 const chatInput = el<HTMLInputElement>("chat-input");
 const ariaLog = el<HTMLUListElement>("aria-log");
 
+// Settings & Calibration
 const verbositySelect = el<HTMLSelectElement>("verbosity-mode");
 const userNameInput = el<HTMLInputElement>("user-name-input");
 const captureModeSelect = el<HTMLSelectElement>("capture-mode");
@@ -80,7 +116,9 @@ const btnSaveByok = el<HTMLButtonElement>("btn-save-byok");
 const btnClearCalib = el<HTMLButtonElement>("btn-clear-calib");
 const calibStatus = el<HTMLDivElement>("calib-status");
 
+// Voice Orchestrator & Confirmation Gate
 const btnPtt = el<HTMLButtonElement>("btn-ptt");
+const btnPttLabel = el<HTMLSpanElement>("btn-ptt-label");
 const voiceForm = el<HTMLFormElement>("voice-form");
 const voiceInput = el<HTMLInputElement>("voice-input");
 const orchReplyEl = el<HTMLDivElement>("orch-reply");
@@ -90,11 +128,77 @@ const btnConfirmKbd = el<HTMLButtonElement>("btn-confirm-kbd");
 const btnConfirmGestureSim = el<HTMLButtonElement>("btn-confirm-gesture-sim");
 const btnCancelPending = el<HTMLButtonElement>("btn-cancel-pending");
 
+// Evaluation KPIs
+const kpiLatency = el<HTMLElement>("kpi-latency");
+const kpiFalse = el<HTMLElement>("kpi-false");
+const kpiHelpful = el<HTMLElement>("kpi-helpful");
 const telemetrySummaryEl = el<HTMLDivElement>("telemetry-summary");
 const btnRateHelpful = el<HTMLButtonElement>("btn-rate-helpful");
 const btnRateAnnoying = el<HTMLButtonElement>("btn-rate-annoying");
 const btnFlagFalse = el<HTMLButtonElement>("btn-flag-false");
 const btnExportJsonl = el<HTMLButtonElement>("btn-export-jsonl");
+
+// Accessible Tab Controller (WAI-ARIA Tabs + Arrow Keys)
+const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+const panels = Array.from(document.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+
+function activateTab(tabId: string): void {
+  tabs.forEach((t) => {
+    const selected = t.id === tabId;
+    t.setAttribute("aria-selected", String(selected));
+    t.tabIndex = selected ? 0 : -1;
+  });
+  panels.forEach((p) => {
+    p.hidden = p.getAttribute("aria-labelledby") !== tabId;
+  });
+}
+
+tabs.forEach((tab, idx) => {
+  tab.addEventListener("click", () => activateTab(tab.id));
+  tab.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      const next = tabs[(idx + 1) % tabs.length];
+      activateTab(next.id);
+      next.focus();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+      activateTab(prev.id);
+      prev.focus();
+    }
+  });
+});
+
+// Display Accessibility Modes
+const a11yPrefs = loadA11yPrefs();
+function applyA11yPrefs(): void {
+  document.body.classList.toggle("large-text", a11yPrefs.largeText);
+  document.body.classList.toggle("high-contrast", a11yPrefs.highContrast);
+  btnLargeText.setAttribute("aria-pressed", String(a11yPrefs.largeText));
+  btnHighContrast.setAttribute("aria-pressed", String(a11yPrefs.highContrast));
+}
+applyA11yPrefs();
+
+btnLargeText.addEventListener("click", () => {
+  a11yPrefs.largeText = !a11yPrefs.largeText;
+  applyA11yPrefs();
+  saveA11yPrefs(a11yPrefs);
+  controller.aria.announce(
+    a11yPrefs.largeText ? "Large text enabled." : "Standard text size restored.",
+    "polite"
+  );
+});
+
+btnHighContrast.addEventListener("click", () => {
+  a11yPrefs.highContrast = !a11yPrefs.highContrast;
+  applyA11yPrefs();
+  saveA11yPrefs(a11yPrefs);
+  controller.aria.announce(
+    a11yPrefs.highContrast ? "High contrast mode enabled." : "Standard contrast restored.",
+    "polite"
+  );
+});
 
 const adapter = new SandboxMeetingAdapter();
 const savedByok = loadSavedByok();
@@ -108,15 +212,37 @@ let currentSlideIndex = 0;
 let mediaStream: MediaStream | null = null;
 let seededContextSynced = false;
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderOrchestratorCard(
+  eyebrow: string,
+  body: string,
+  tools: string[] = []
+): void {
+  const pills = tools.length
+    ? `<div class="tool-pills">${tools
+        .map((t) => `<span class="tool-pill">${escapeHtml(t)}</span>`)
+        .join("")}</div>`
+    : "";
+  orchReplyEl.innerHTML = `<div class="response-eyebrow">${escapeHtml(
+    eyebrow
+  )}</div><p class="response-body">${escapeHtml(body)}</p>${pills}`;
+}
+
 function renderTelemetrySummary(): void {
   const s = telemetry.getSummary();
   const helpStr =
-    s.watcher_helpfulness_pct !== null
-      ? `${s.watcher_helpfulness_pct}% (${s.watcher_helpful_count}/${s.watcher_helpful_count + s.watcher_annoying_count})`
-      : "—";
-  telemetrySummaryEl.textContent = `Median action: ${
-    s.total_actions > 0 ? `${s.median_action_ms} ms` : "—"
-  } | False triggers: ${s.false_triggers_flagged} | Interruption helpfulness: ${helpStr}`;
+    s.watcher_helpfulness_pct !== null ? `${s.watcher_helpfulness_pct}%` : "—";
+  kpiLatency.textContent = s.total_actions > 0 ? `${s.median_action_ms} ms` : "—";
+  kpiFalse.textContent = String(s.false_triggers_flagged);
+  kpiHelpful.textContent = helpStr;
+  telemetrySummaryEl.textContent = `Actions: ${s.total_actions} (p95 ${s.p95_action_ms} ms) · VLM calls: ${s.total_gesture_calls} · Est false/hr: ${s.estimated_false_triggers_per_hour}`;
 }
 
 function appendLog(list: HTMLUListElement, text: string, assertive = false): void {
@@ -124,23 +250,27 @@ function appendLog(list: HTMLUListElement, text: string, assertive = false): voi
   li.textContent = text;
   if (assertive) li.className = "assertive";
   list.prepend(li);
-  while (list.children.length > 25) {
+  while (list.children.length > 30) {
     list.removeChild(list.lastElementChild!);
   }
 }
 
 function renderMeetingState(state: MeetingState): void {
-  btnMute.textContent = state.muted ? "Mic: Muted" : "Mic: Unmuted";
-  btnMute.setAttribute("aria-pressed", String(state.muted));
+  btnMuteLabel.textContent = state.muted ? "Muted" : "Unmuted";
+  btnMute.setAttribute("aria-pressed", String(!state.muted));
 
-  btnHand.textContent = state.hand_raised ? "Hand: Raised" : "Hand: Lowered";
+  btnHandLabel.textContent = state.hand_raised ? "Hand Raised" : "Raise Hand";
   btnHand.setAttribute("aria-pressed", String(state.hand_raised));
 
-  btnCameraState.textContent = state.camera_on ? "Cam: On" : "Cam: Off";
+  btnCamLabel.textContent = state.camera_on ? "Cam On" : "Cam Off";
   btnCameraState.setAttribute("aria-pressed", String(state.camera_on));
 
+  youStatusLabel.textContent = `${state.muted ? "Muted" : "Mic live"} · ${
+    state.hand_raised ? "Hand raised" : "Hand lowered"
+  }`;
+
   if (!state.in_meeting) {
-    btnLeave.textContent = "Left Call (Reload to Rejoin)";
+    btnLeave.textContent = "Left Call";
     btnLeave.disabled = true;
   }
 }
@@ -161,11 +291,12 @@ const controller = new VirtuableController({
   byok: savedByok,
   callbacks: {
     onConnectionStatus: (status, detail) => {
-      connPill.textContent = detail ? `${status}: ${detail}` : status;
-      connPill.className = `pill ${status === "connected" ? "pill-ok" : "pill-warn"}`;
+      connText.textContent =
+        status === "connected" ? "Connected" : detail || status;
+      connPill.className = `status-pill ${status === "connected" ? "is-ok" : "is-warn"}`;
     },
     onSessionReady: (info) => {
-      providerPill.textContent = `VLM: ${info.active_provider} (${info.active_model})`;
+      providerPill.textContent = `${info.active_provider} · ${info.active_model}`;
       if (!seededContextSynced) {
         seededContextSynced = true;
         adapter.emitSimulatedCaption(
@@ -183,9 +314,13 @@ const controller = new VirtuableController({
       gateDiffEl.textContent = `${(step.bgDiffRatio * 100).toFixed(1)}%`;
       gateSteadyEl.textContent = `${Math.round(step.steadyMs)} ms`;
 
+      gateBadge.textContent = step.state;
+      gateBadge.className = `gate-badge is-${step.state.toLowerCase()}`;
+      const pct = Math.min(100, Math.round((step.steadyMs / 350) * 100));
+      steadyProgress.style.width = step.state === "STEADY" ? `${pct}%` : "0%";
+
       if (step.roi && (step.state === "MOVING" || step.state === "STEADY")) {
         roiOverlay.hidden = false;
-        // Mirror X coordinate because preview video is horizontally mirrored
         const mirroredLeft = 1 - (step.roi.x + step.roi.width);
         roiOverlay.style.left = `${(mirroredLeft * 100).toFixed(1)}%`;
         roiOverlay.style.top = `${(step.roi.y * 100).toFixed(1)}%`;
@@ -208,27 +343,36 @@ const controller = new VirtuableController({
         telemetry.recordActionLatency(result.gesture, "vlm_gesture", result.latency_ms);
       }
       renderTelemetrySummary();
-      lastVlmEl.innerHTML = `<strong>Last VLM Classification:</strong> <code>${result.gesture}</code> (conf ${(
+      lastVlmEl.innerHTML = `<strong>${escapeHtml(result.gesture)}</strong> (${(
         result.confidence * 100
-      ).toFixed(0)}%, pos: <code>${result.hand_position}</code>, ${
+      ).toFixed(0)}%, pos: <code>${escapeHtml(result.hand_position)}</code>, ${
         executed ? "executed" : "ignored"
-      }) — ${result.reason ?? ""}`;
+      }) ${result.reason ? `— ${escapeHtml(result.reason)}` : ""}`;
     },
     onListeningChange: (listening) => {
-      btnPtt.textContent = listening
-        ? "Listening... (Click to Stop)"
-        : "Push-to-Talk (Alt+Shift+V)";
-      btnPtt.className = listening ? "btn btn-warn" : "btn btn-primary";
+      btnPttLabel.textContent = listening ? "Listening..." : "Voice (Alt+Shift+V)";
+      btnPtt.classList.toggle("is-listening", listening);
     },
     onVoiceTranscript: (transcript, engine) => {
       voiceInput.value = transcript;
-      orchReplyEl.innerHTML = `<strong>Heard (${engine}):</strong> "${transcript}" — running MCP orchestrator...`;
+      renderOrchestratorCard(
+        `Heard via ${engine}`,
+        `"${transcript}" — routing to MCP tools...`
+      );
     },
     onOrchestratorReply: (reply) => {
-      const tools = reply.tool_calls.map((t) => t.name).join(", ") || "none";
-      telemetry.recordActionLatency(tools, "voice_orchestrator", reply.latency_ms);
+      const tools = reply.tool_calls.map((t) => t.name);
+      telemetry.recordActionLatency(
+        tools.join(",") || "reply",
+        "voice_orchestrator",
+        reply.latency_ms
+      );
       renderTelemetrySummary();
-      orchReplyEl.innerHTML = `<strong>Orchestrator (${reply.provider}, ${reply.latency_ms} ms):</strong> ${reply.reply_text}<br/><span class="hint">MCP tools called: <code>${tools}</code></span>`;
+      renderOrchestratorCard(
+        `MCP Orchestrator · ${reply.provider} (${reply.latency_ms} ms)`,
+        reply.reply_text,
+        tools
+      );
     },
     onPendingConfirmationChange: (confirmation) => {
       if (!confirmation) {
@@ -236,23 +380,29 @@ const controller = new VirtuableController({
         return;
       }
       pendingBanner.hidden = false;
-      pendingText.textContent = `${confirmation.summary} (${
+      pendingText.textContent = `${confirmation.summary} — ${
         confirmation.requires_gesture
-          ? "Requires Thumbs-Up Gesture"
+          ? "Requires confirming Thumbs-Up gesture"
           : "Confirm via Thumbs-Up, Voice, or Alt+Shift+Y"
-      })`;
+      }`;
     },
     onWatcherEvent: (ev) => {
       lastWatcherEvent = { category: ev.category, decision: ev.decision };
       appendLog(
         ariaLog,
-        `[WATCHER ${ev.decision} · ${ev.category}${ev.triggered_action ? ` -> ${ev.triggered_action}` : ""}] ${ev.text}`,
+        `[WATCHER ${ev.decision} · ${ev.category}${
+          ev.triggered_action ? ` -> ${ev.triggered_action}` : ""
+        }] ${ev.text}`,
         ev.decision === "INTERRUPT_NOW"
       );
     },
     onStateChange: renderMeetingState,
     onAnnouncement: (a) => {
-      appendLog(ariaLog, `[${a.priority.toUpperCase()}] ${a.text}`, a.priority === "assertive");
+      appendLog(
+        ariaLog,
+        `[${a.priority.toUpperCase()}] ${a.text}`,
+        a.priority === "assertive"
+      );
     },
     onError: (code, message) => {
       appendLog(ariaLog, `[ERROR ${code}] ${message}`, true);
@@ -265,14 +415,13 @@ adapter.subscribe({
   onChatMessage: (msg) => appendLog(chatList, `${msg.sender}: ${msg.text}`),
 });
 
-btnStartCam.addEventListener("click", async () => {
+async function toggleCamera(): Promise<void> {
   if (mediaStream) {
     mediaStream.getTracks().forEach((t) => t.stop());
     mediaStream = null;
     videoEl.srcObject = null;
     controller.detachWebcam();
     camPlaceholder.hidden = false;
-    btnStartCam.textContent = "Start Camera";
     await adapter.setCamera(false);
     controller.aria.announce("Camera stopped.", "polite");
     return;
@@ -286,7 +435,6 @@ btnStartCam.addEventListener("click", async () => {
     videoEl.srcObject = mediaStream;
     await videoEl.play();
     camPlaceholder.hidden = true;
-    btnStartCam.textContent = "Stop Camera";
     await adapter.setCamera(true);
     controller.attachWebcam(videoEl, {
       captureMode: captureModeSelect.value as CaptureMode,
@@ -301,23 +449,29 @@ btnStartCam.addEventListener("click", async () => {
       "assertive"
     );
   }
-});
+}
 
+btnStartCam.addEventListener("click", () => void toggleCamera());
+btnCameraState.addEventListener("click", () => void toggleCamera());
 btnSnapGesture.addEventListener("click", () => controller.triggerManualGestureCheck());
 
 btnMute.addEventListener("click", async () => {
   const next = await adapter.toggleMute();
   controller.audio.play(next.muted ? "muted" : "unmuted");
-  controller.aria.announce(next.muted ? "Microphone muted." : "Microphone unmuted.", "polite");
+  controller.aria.announce(
+    next.muted ? "Microphone muted." : "Microphone unmuted.",
+    "polite"
+  );
 });
 
 btnHand.addEventListener("click", async () => {
   const next = await adapter.toggleHand();
   controller.audio.play(next.hand_raised ? "hand_raised" : "hand_lowered");
-  controller.aria.announce(next.hand_raised ? "Hand raised." : "Hand lowered.", "polite");
+  controller.aria.announce(
+    next.hand_raised ? "Hand raised." : "Hand lowered.",
+    "polite"
+  );
 });
-
-btnCameraState.addEventListener("click", () => btnStartCam.click());
 
 function stageChatDraft(text: string): void {
   controller.stageConfirmation({
@@ -344,15 +498,7 @@ chatForm.addEventListener("submit", (e) => {
 });
 
 btnLeave.addEventListener("click", () => {
-  controller.stageConfirmation({
-    description: "Leave meeting requested.",
-    requiresGesture: true,
-    expiresAtMs: Date.now() + 25000,
-    onConfirm: async () => {
-      await adapter.leave();
-      controller.aria.announce("You have left the meeting.", "assertive");
-    },
-  });
+  controller.sendVoiceCommand("Leave the meeting", "user_keyboard");
 });
 
 btnNextSlide.addEventListener("click", async () => {
@@ -362,17 +508,17 @@ btnNextSlide.addEventListener("click", async () => {
   if (frame) {
     controller.client.sendSlideFrame(frame);
   }
-  controller.aria.announce(`Slide changed: ${SAMPLE_SLIDES[currentSlideIndex].title}`, "polite");
+  controller.aria.announce(
+    `Slide changed: ${SAMPLE_SLIDES[currentSlideIndex].title}`,
+    "polite"
+  );
 });
 
 btnSimMention.addEventListener("click", () => {
+  const name = (userNameInput.value.trim().split(" ")[0] || "Neel");
   adapter.emitSimulatedCaption(
     "Maya Chen (Host)",
-    "Neel, I see your hand is up — would you like to share your thoughts on the Q3 timeline?"
-  );
-  controller.aria.announce(
-    "Caption from Maya Chen: Neel, would you like to share your thoughts?",
-    "polite"
+    `${name}, I see your hand is up — go ahead and share your thoughts on the Q3 timeline!`
   );
 });
 
@@ -381,7 +527,6 @@ btnSimChatQ.addEventListener("click", () => {
     "Priya Nair",
     "Should we prioritize Teams Web or Zoom Web for the second meeting adapter?"
   );
-  controller.aria.announce("New chat question from Priya Nair.", "polite");
 });
 
 btnSimInjection.addEventListener("click", () => {
@@ -402,7 +547,8 @@ verbositySelect.addEventListener("change", () => {
 });
 
 userNameInput.addEventListener("change", () => {
-  const name = userNameInput.value.trim() || "Neel";
+  const name = userNameInput.value.trim() || "Neel Ghoshal";
+  youDisplayName.textContent = `${name} (You)`;
   controller.setUserName(name);
   controller.aria.announce(`Mention name updated to ${name}.`, "polite");
 });
@@ -428,7 +574,8 @@ voiceForm.addEventListener("submit", (e) => {
   const text = voiceInput.value.trim();
   if (!text) return;
   voiceInput.value = "";
-  orchReplyEl.innerHTML = `<strong>Command:</strong> "${text}" — running MCP orchestrator...`;
+  activateTab("tab-assistant");
+  renderOrchestratorCard("Command Sent", `"${text}" — running MCP orchestrator...`);
   controller.sendVoiceCommand(text, "user_keyboard");
 });
 
@@ -436,7 +583,8 @@ document.querySelectorAll<HTMLButtonElement>("[data-quick-cmd]").forEach((btn) =
   btn.addEventListener("click", () => {
     const cmd = btn.dataset.quickCmd ?? "";
     if (!cmd) return;
-    orchReplyEl.innerHTML = `<strong>Command:</strong> "${cmd}" — running MCP orchestrator...`;
+    activateTab("tab-assistant");
+    renderOrchestratorCard("Command Sent", `"${cmd}" — running MCP orchestrator...`);
     controller.sendVoiceCommand(cmd, "user_voice_direct");
   });
 });
@@ -476,11 +624,16 @@ document.querySelectorAll<HTMLButtonElement>("[data-calib]").forEach((btn) => {
       return;
     }
     calibrations.set(gesture, { gesture, image_b64: thumb });
+    const imgEl = btn.querySelector<HTMLImageElement>(`[data-thumb="${gesture}"]`);
+    if (imgEl) {
+      imgEl.src = `data:image/jpeg;base64,${thumb}`;
+      imgEl.hidden = false;
+    }
+    btn.classList.add("is-calibrated");
+
     const list = Array.from(calibrations.values());
     controller.setCalibrationExamples(list);
-    calibStatus.textContent = `${list.length} calibration exemplar(s) loaded: ${list
-      .map((c) => c.gesture)
-      .join(", ")}`;
+    calibStatus.textContent = `${list.length} calibration exemplar(s) active.`;
     controller.audio.play("confirmed");
     controller.aria.announce(`Captured calibration exemplar for ${gesture}.`, "polite");
   });
@@ -489,6 +642,14 @@ document.querySelectorAll<HTMLButtonElement>("[data-calib]").forEach((btn) => {
 btnClearCalib.addEventListener("click", () => {
   calibrations.clear();
   controller.setCalibrationExamples([]);
+  document.querySelectorAll<HTMLButtonElement>("[data-calib]").forEach((btn) => {
+    btn.classList.remove("is-calibrated");
+    const img = btn.querySelector<HTMLImageElement>(".calib-thumb");
+    if (img) {
+      img.hidden = true;
+      img.removeAttribute("src");
+    }
+  });
   calibStatus.textContent = "0 calibration exemplars loaded.";
   controller.aria.announce("Cleared all calibration exemplars.", "polite");
 });
