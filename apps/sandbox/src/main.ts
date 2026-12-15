@@ -1,5 +1,5 @@
 import "./styles.css";
-import { VirtuableController } from "@virtuable/core";
+import { TelemetryTracker, VirtuableController } from "@virtuable/core";
 import type {
   ByokConfig,
   CalibratableGesture,
@@ -90,15 +90,34 @@ const btnConfirmKbd = el<HTMLButtonElement>("btn-confirm-kbd");
 const btnConfirmGestureSim = el<HTMLButtonElement>("btn-confirm-gesture-sim");
 const btnCancelPending = el<HTMLButtonElement>("btn-cancel-pending");
 
+const telemetrySummaryEl = el<HTMLDivElement>("telemetry-summary");
+const btnRateHelpful = el<HTMLButtonElement>("btn-rate-helpful");
+const btnRateAnnoying = el<HTMLButtonElement>("btn-rate-annoying");
+const btnFlagFalse = el<HTMLButtonElement>("btn-flag-false");
+const btnExportJsonl = el<HTMLButtonElement>("btn-export-jsonl");
+
 const adapter = new SandboxMeetingAdapter();
 const savedByok = loadSavedByok();
 if (savedByok?.provider) byokProviderSelect.value = savedByok.provider;
 if (savedByok?.api_key) byokKeyInput.value = savedByok.api_key;
 
 const calibrations = new Map<CalibratableGesture, CalibrationExample>();
+const telemetry = new TelemetryTracker();
+let lastWatcherEvent: { category: string; decision: string } | null = null;
 let currentSlideIndex = 0;
 let mediaStream: MediaStream | null = null;
 let seededContextSynced = false;
+
+function renderTelemetrySummary(): void {
+  const s = telemetry.getSummary();
+  const helpStr =
+    s.watcher_helpfulness_pct !== null
+      ? `${s.watcher_helpfulness_pct}% (${s.watcher_helpful_count}/${s.watcher_helpful_count + s.watcher_annoying_count})`
+      : "—";
+  telemetrySummaryEl.textContent = `Median action: ${
+    s.total_actions > 0 ? `${s.median_action_ms} ms` : "—"
+  } | False triggers: ${s.false_triggers_flagged} | Interruption helpfulness: ${helpStr}`;
+}
 
 function appendLog(list: HTMLUListElement, text: string, assertive = false): void {
   const li = document.createElement("li");
@@ -178,6 +197,17 @@ const controller = new VirtuableController({
     },
     onGestureClassified: (result, executed) => {
       vlmLatencyEl.textContent = `${result.latency_ms} ms`;
+      telemetry.recordGestureClassified(
+        result.gesture,
+        result.confidence,
+        executed,
+        result.latency_ms,
+        result.provider
+      );
+      if (executed) {
+        telemetry.recordActionLatency(result.gesture, "vlm_gesture", result.latency_ms);
+      }
+      renderTelemetrySummary();
       lastVlmEl.innerHTML = `<strong>Last VLM Classification:</strong> <code>${result.gesture}</code> (conf ${(
         result.confidence * 100
       ).toFixed(0)}%, pos: <code>${result.hand_position}</code>, ${
@@ -196,6 +226,8 @@ const controller = new VirtuableController({
     },
     onOrchestratorReply: (reply) => {
       const tools = reply.tool_calls.map((t) => t.name).join(", ") || "none";
+      telemetry.recordActionLatency(tools, "voice_orchestrator", reply.latency_ms);
+      renderTelemetrySummary();
       orchReplyEl.innerHTML = `<strong>Orchestrator (${reply.provider}, ${reply.latency_ms} ms):</strong> ${reply.reply_text}<br/><span class="hint">MCP tools called: <code>${tools}</code></span>`;
     },
     onPendingConfirmationChange: (confirmation) => {
@@ -211,6 +243,7 @@ const controller = new VirtuableController({
       })`;
     },
     onWatcherEvent: (ev) => {
+      lastWatcherEvent = { category: ev.category, decision: ev.decision };
       appendLog(
         ariaLog,
         `[WATCHER ${ev.decision} · ${ev.category}${ev.triggered_action ? ` -> ${ev.triggered_action}` : ""}] ${ev.text}`,
@@ -460,6 +493,49 @@ btnClearCalib.addEventListener("click", () => {
   controller.aria.announce("Cleared all calibration exemplars.", "polite");
 });
 
+btnRateHelpful.addEventListener("click", () => {
+  telemetry.recordWatcherRating(
+    lastWatcherEvent?.category ?? "general",
+    lastWatcherEvent?.decision ?? "INTERRUPT_NOW",
+    verbositySelect.value,
+    "helpful"
+  );
+  renderTelemetrySummary();
+  controller.aria.announce("Recorded alert rating: helpful.", "polite");
+});
+
+btnRateAnnoying.addEventListener("click", () => {
+  telemetry.recordWatcherRating(
+    lastWatcherEvent?.category ?? "general",
+    lastWatcherEvent?.decision ?? "INTERRUPT_NOW",
+    verbositySelect.value,
+    "annoying"
+  );
+  renderTelemetrySummary();
+  controller.aria.announce("Recorded alert rating: annoying.", "polite");
+});
+
+btnFlagFalse.addEventListener("click", () => {
+  telemetry.flagFalseGestureTrigger("sandbox_user_flagged");
+  renderTelemetrySummary();
+  controller.aria.announce("Flagged last gesture as false trigger for evaluation.", "polite");
+});
+
+btnExportJsonl.addEventListener("click", () => {
+  const jsonl = telemetry.exportJsonl();
+  const blob = new Blob([jsonl || '{"note":"no_events_recorded_yet"}\n'], {
+    type: "application/x-ndjson",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `virtuable-telemetry-${Date.now()}.jsonl`;
+  a.click();
+  URL.revokeObjectURL(url);
+  controller.aria.announce("Exported local telemetry JSONL.", "polite");
+});
+
+renderTelemetrySummary();
 renderMeetingState(adapter.getState());
 renderSlide();
 controller.start(true);

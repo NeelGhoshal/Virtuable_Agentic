@@ -220,6 +220,19 @@
           <h3>Screen Reader (ARIA Live) Feed</h3>
           <ul id="aria-log" class="log-list" aria-label="Recent ARIA live announcements"></ul>
         </div>
+
+        <fieldset class="settings-box">
+          <legend>Evaluation Telemetry (Local Only)</legend>
+          <div id="telemetry-summary" class="hint">
+            Median action: — | False triggers: 0 | Interruption helpfulness: —
+          </div>
+          <div class="btn-row">
+            <button id="btn-rate-helpful" type="button" class="btn btn-sm">Last Alert: Helpful</button>
+            <button id="btn-rate-annoying" type="button" class="btn btn-sm btn-warn">Last Alert: Annoying</button>
+            <button id="btn-flag-false" type="button" class="btn btn-sm btn-danger">Flag False Gesture</button>
+            <button id="btn-export-jsonl" type="button" class="btn btn-sm btn-primary">Export JSONL</button>
+          </div>
+        </fieldset>
       </section>
     </main>
 
