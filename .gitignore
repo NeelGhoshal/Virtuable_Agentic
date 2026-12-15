@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.local
+.pytest_cache/
+apps/sandbox/dist/
+apps/extension/dist/
+packages/*/dist/

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Virtuable Agentic — Accessible Meeting Sandbox</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-controls">Skip to meeting controls</a>
+
+    <header class="topbar" role="banner">
+      <div>
+        <h1>Virtuable Agentic <span class="badge">Prop Meeting Sandbox</span></h1>
+        <p class="subtitle">
+          VLM-Only Gesture Pipeline (Option A: Zero-ML Pixel Gate &rarr; 256&times;256 ROI &rarr; Constrained Cloud VLM)
+        </p>
+      </div>
+      <div class="status-group" aria-label="Backend connection status">
+        <span id="conn-pill" class="pill pill-warn">Connecting...</span>
+        <span id="provider-pill" class="pill pill-muted">Provider: —</span>
+      </div>
+    </header>
+
+    <main class="layout" id="main-controls">
+      <!-- Left Column: Webcam + Motion Gate + Meeting Controls -->
+      <section class="card" aria-labelledby="cam-heading">
+        <div class="card-header">
+          <h2 id="cam-heading">Camera &amp; Zero-ML Motion Gate</h2>
+          <div class="btn-row">
+            <button id="btn-start-cam" type="button" class="btn btn-primary">Start Camera</button>
+            <button id="btn-snap-gesture" type="button" class="btn">Snap Gesture (Alt+Shift+G)</button>
+          </div>
+        </div>
+
+        <div class="video-stage">
+          <video id="webcam-video" autoplay playsinline muted aria-label="Your webcam preview"></video>
+          <div id="roi-box" class="roi-overlay" hidden aria-hidden="true"></div>
+          <div id="cam-placeholder" class="placeholder">
+            Click <strong>Start Camera</strong> to enable VLM gesture detection.
+            <br />
+            Keyboard fallbacks work anytime: <code>Alt+Shift+M</code> (Mute), <code>Alt+Shift+H</code> (Hand), <code>Escape</code> (Cancel).
+          </div>
+        </div>
+
+        <div class="gate-telemetry" aria-label="Motion gate diagnostics">
+          <div><span class="label">Gate State</span><strong id="gate-state">IDLE</strong></div>
+          <div><span class="label">BG Diff</span><strong id="gate-diff">0.0%</strong></div>
+          <div><span class="label">Steady Hold</span><strong id="gate-steady">0 ms</strong></div>
+          <div><span class="label">Last VLM Latency</span><strong id="vlm-latency">—</strong></div>
+        </div>
+
+        <div class="last-result" id="last-vlm-result">
+          <strong>Last VLM Classification:</strong> Waiting for held gesture...
+        </div>
+
+        <div class="controls-bar" role="toolbar" aria-label="Meeting controls">
+          <button id="btn-mute" type="button" class="btn btn-control" aria-pressed="true">
+            Mic: Muted
+          </button>
+          <button id="btn-hand" type="button" class="btn btn-control" aria-pressed="false">
+            Hand: Lowered
+          </button>
+          <button id="btn-camera-state" type="button" class="btn btn-control" aria-pressed="false">
+            Cam: Off
+          </button>
+          <button id="btn-draft-chat" type="button" class="btn btn-control">
+            Test Draft Chat
+          </button>
+          <button id="btn-leave" type="button" class="btn btn-danger">
+            Leave Call (Confirm)
+          </button>
+        </div>
+      </section>
+
+      <!-- Middle Column: Mock Shared Slide + Captions + Chat -->
+      <section class="card" aria-labelledby="stage-heading">
+        <div class="card-header">
+          <h2 id="stage-heading">Simulated Meeting Stage</h2>
+          <div class="btn-row">
+            <button id="btn-next-slide" type="button" class="btn">Next Slide</button>
+            <button id="btn-sim-mention" type="button" class="btn">Sim Host Mention</button>
+            <button id="btn-sim-injection" type="button" class="btn btn-warn">Sim Injection Chat</button>
+          </div>
+        </div>
+
+        <article class="slide-frame" aria-label="Shared presentation slide">
+          <div class="slide-meta">
+            <span id="slide-counter">Slide 1 / 3</span>
+            <span>Presenter: Sam Patel</span>
+          </div>
+          <h3 id="slide-title">Q3 Accessibility Initiative</h3>
+          <div id="slide-body" class="slide-body"></div>
+        </article>
+
+        <div class="split-panels">
+          <div class="subpanel">
+            <h3>Live Captions (Simulated)</h3>
+            <ul id="captions-list" class="log-list" aria-label="Meeting captions"></ul>
+          </div>
+          <div class="subpanel">
+            <h3>Meeting Chat</h3>
+            <ul id="chat-list" class="log-list" aria-label="Meeting chat messages"></ul>
+            <form id="chat-form" class="chat-form">
+              <label for="chat-input" class="sr-only">Draft a chat message</label>
+              <input id="chat-input" type="text" placeholder="Type message (staged for confirmation)..." />
+              <button type="submit" class="btn">Stage</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Calibration + BYOK + ARIA Log -->
+      <section class="card" aria-labelledby="settings-heading">
+        <h2 id="settings-heading">VLM Tuning, Calibration &amp; ARIA Log</h2>
+
+        <fieldset class="settings-box">
+          <legend>Capture &amp; Provider (BYOK Optional)</legend>
+          <div class="field">
+            <label for="capture-mode">Capture Mode</label>
+            <select id="capture-mode">
+              <option value="single">Single 256&times;256 ROI Crop (Fastest)</option>
+              <option value="filmstrip">2&times;2 Temporal Filmstrip (Motion Gestures)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="byok-provider">VLM Provider</label>
+            <select id="byok-provider">
+              <option value="">Server Default (Render Env)</option>
+              <option value="gemini">Google Gemini Free Tier (BYOK)</option>
+              <option value="groq">Groq Vision Free Tier (BYOK)</option>
+              <option value="openrouter">OpenRouter Free Tier (BYOK)</option>
+              <option value="mock">Demo Mock (Offline / No Key)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="byok-key">Free API Key (Stored Only in Browser)</label>
+            <input id="byok-key" type="password" placeholder="Paste Gemini or Groq key..." autocomplete="off" />
+          </div>
+          <button id="btn-save-byok" type="button" class="btn btn-primary">Apply Provider Settings</button>
+        </fieldset>
+
+        <fieldset class="settings-box">
+          <legend>Few-Shot Gesture Calibration</legend>
+          <p class="hint">
+            Hold a gesture toward the camera and click capture to send your room-lighting exemplar to the VLM.
+          </p>
+          <div class="calib-grid">
+            <button type="button" class="btn btn-sm" data-calib="TOGGLE_MUTE">Calibrate Mute (Fist)</button>
+            <button type="button" class="btn btn-sm" data-calib="TOGGLE_HAND">Calibrate Hand (Palm)</button>
+            <button type="button" class="btn btn-sm" data-calib="CONFIRM">Calibrate Confirm (Thumb Up)</button>
+            <button type="button" class="btn btn-sm" data-calib="CANCEL">Calibrate Cancel (Thumb Down)</button>
+            <button type="button" class="btn btn-sm" data-calib="PUSH_TO_TALK">Calibrate Voice (Peace)</button>
+            <button type="button" class="btn btn-sm btn-warn" id="btn-clear-calib">Clear All</button>
+          </div>
+          <div id="calib-status" class="hint">0 calibration exemplars loaded.</div>
+        </fieldset>
+
+        <div class="subpanel">
+          <h3>Screen Reader (ARIA Live) Feed</h3>
+          <ul id="aria-log" class="log-list" aria-label="Recent ARIA live announcements"></ul>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

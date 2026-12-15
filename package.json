@@ -1,0 +1,16 @@
+{
+  "name": "virtuable-agentic",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@virtuable/protocol && npm run build --workspace=@virtuable/core && npm run build --workspace=@virtuable/sandbox && npm run build --workspace=@virtuable/extension",
+    "build:sandbox": "npm run build --workspace=@virtuable/protocol && npm run build --workspace=@virtuable/core && npm run build --workspace=@virtuable/sandbox",
+    "build:extension": "npm run build --workspace=@virtuable/protocol && npm run build --workspace=@virtuable/core && npm run build --workspace=@virtuable/extension",
+    "dev:sandbox": "npm run dev --workspace=@virtuable/sandbox",
+    "test:core": "npm run test --workspace=@virtuable/core"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Virtuable Agentic — Meeting Accessibility Assistant",
+  "version": "0.1.0",
+  "description": "Hands-free VLM gesture controls, distinct earcons, and screen-reader-friendly meeting assistant for blind and low-vision users.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://meet.google.com/*",
+    "https://*.onrender.com/*",
+    "http://127.0.0.1:8000/*",
+    "http://localhost:8000/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Virtuable Agentic Settings",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

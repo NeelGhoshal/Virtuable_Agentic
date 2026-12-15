@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Virtuable Agentic</title>
+    <style>
+      body {
+        width: 320px;
+        margin: 0;
+        padding: 14px;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #0f172a;
+        color: #f8fafc;
+        font-size: 13px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 15px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      label {
+        font-size: 12px;
+        color: #cbd5e1;
+      }
+      input, select {
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid #334155;
+        background: #1e293b;
+        color: #f8fafc;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      button {
+        width: 100%;
+        padding: 8px;
+        border-radius: 6px;
+        border: 1px solid #38bdf8;
+        background: #0284c7;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        margin-bottom: 6px;
+      }
+      button.secondary {
+        background: #1e293b;
+        border-color: #475569;
+      }
+      #status {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #86efac;
+        min-height: 16px;
+      }
+      :focus-visible {
+        outline: 2px solid #38bdf8;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Virtuable Agentic (Google Meet)</h1>
+
+    <div class="field">
+      <label for="backend-url">Render / Backend URL</label>
+      <input id="backend-url" type="url" placeholder="https://virtuable-agentic.onrender.com" />
+    </div>
+
+    <div class="field">
+      <label for="capture-mode">Gesture Capture Mode</label>
+      <select id="capture-mode">
+        <option value="single">Single 256&times;256 ROI Crop</option>
+        <option value="filmstrip">2&times;2 Temporal Filmstrip</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="byok-provider">VLM Provider (Optional BYOK)</label>
+      <select id="byok-provider">
+        <option value="">Server Default</option>
+        <option value="gemini">Google Gemini Free Tier</option>
+        <option value="groq">Groq Vision Free Tier</option>
+        <option value="openrouter">OpenRouter Free Tier</option>
+        <option value="mock">Demo Mock</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="byok-key">Free API Key (Browser Local Only)</label>
+      <input id="byok-key" type="password" autocomplete="off" placeholder="Optional API key..." />
+    </div>
+
+    <div class="row">
+      <input id="gestures-enabled" type="checkbox" />
+      <label for="gestures-enabled">Enable VLM Gesture Camera on Google Meet</label>
+    </div>
+
+    <button id="btn-save" type="button">Save &amp; Apply to Active Meet Tab</button>
+    <button id="btn-snap" type="button" class="secondary">Snap Gesture Now (Alt+Shift+G)</button>
+
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/popup/popup.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: virtuable-agentic
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: >
+      pip install -r services/backend/requirements.txt &&
+      npm install &&
+      npm run build:sandbox
+    startCommand: uvicorn services.backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: GESTURE_VLM_PROVIDER
+        value: gemini
+      - key: GESTURE_VLM_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: MAX_CONCURRENT_SESSIONS
+        value: "50"
