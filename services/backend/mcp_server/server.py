@@ -5,7 +5,8 @@ from typing import Any, Optional
 from mcp.server.fastmcp import FastMCP
 
 from ..agents.context import ContextAgent, SourceFilter
-from ..models import MeetingState
+from ..agents.describer import DescriberAgent
+from ..models import MeetingState, ScreenShareFrame
 from ..session import MeetingSession, SessionManager
 
 TRUSTED_CONFIRMATION_SOURCES = {
@@ -37,9 +38,63 @@ class MeetingControlService:
         self,
         sessions: SessionManager,
         context_agent: Optional[ContextAgent] = None,
+        describer_agent: Optional[DescriberAgent] = None,
     ) -> None:
         self._sessions = sessions
         self._context_agent = context_agent or ContextAgent()
+        self._describer_agent = describer_agent or DescriberAgent()
+
+    async def describe_current_slide(
+        self,
+        session_id: str,
+        focus: Optional[str] = None,
+        use_cached_if_available: bool = False,
+    ) -> dict[str, Any]:
+        """
+        Read-only Describer Agent tool: captures the live shared slide frame via the
+        platform adapter (or uses the 3-slide cache for follow-up Q&A) and returns
+        verbatim text first followed by chart/visual summaries.
+        """
+        session = self._require_session(session_id)
+        frame: Optional[ScreenShareFrame] = None
+
+        if use_cached_if_available:
+            latest = session.get_latest_slide()
+            if latest is not None:
+                frame = latest.frame
+
+        if frame is None and session._ws_sender is not None:
+            try:
+                raw = await session.call_adapter("capture_screen_share", {})
+                if isinstance(raw, dict) and raw.get("image_b64"):
+                    frame = ScreenShareFrame(**raw)
+                    session.record_slide_frame(frame)
+            except Exception:
+                frame = None
+
+        if frame is None:
+            latest = session.get_latest_slide()
+            if latest is not None:
+                frame = latest.frame
+
+        if frame is None:
+            return {
+                "ok": False,
+                "spoken_text": "No shared screen or slide is currently active.",
+            }
+
+        desc = await self._describer_agent.describe_slide(
+            session=session,
+            frame=frame,
+            focus=focus,
+        )
+        latest = session.get_latest_slide()
+        if latest is not None:
+            latest.description = desc
+        return {
+            "ok": True,
+            **desc.model_dump(),
+        }
 
     async def query_meeting_context(
         self,
@@ -337,6 +392,17 @@ def create_mcp_server(control_service: MeetingControlService) -> FastMCP:
             question=question,
             window_minutes=window_minutes,
             source_filter=source_filter,
+        )
+
+    @mcp.tool()
+    async def describe_current_slide(
+        session_id: str,
+        focus: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Read-only: capture the active shared slide/screen and read slide text verbatim first, then summarize charts and visuals."""
+        return await control_service.describe_current_slide(
+            session_id=session_id,
+            focus=focus,
         )
 
     return mcp

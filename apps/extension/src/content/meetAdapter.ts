@@ -4,6 +4,7 @@ import type {
   ChatMessageEvent,
   MeetingState,
   ParticipantInfo,
+  ScreenShareFrame,
 } from "@virtuable/protocol";
 
 /**
@@ -163,6 +164,44 @@ export class GoogleMeetAdapter implements MeetingAdapter {
       });
     });
     return result;
+  }
+
+  public async captureScreenShare(): Promise<ScreenShareFrame | null> {
+    const videos = Array.from(document.querySelectorAll<HTMLVideoElement>("video")).filter(
+      (v) => v.readyState >= 2 && v.videoWidth >= 320 && v.videoHeight >= 180
+    );
+    if (videos.length === 0) return null;
+
+    // Pick the largest visible video stream (shared presentations occupy the largest tile)
+    videos.sort((a, b) => {
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      return rb.width * rb.height - ra.width * ra.height;
+    });
+    const target = videos[0];
+
+    const maxW = 1280;
+    const scale = Math.min(1, maxW / target.videoWidth);
+    const w = Math.max(1, Math.round(target.videoWidth * scale));
+    const h = Math.max(1, Math.round(target.videoHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.drawImage(target, 0, 0, w, h);
+    const image_b64 = canvas
+      .toDataURL("image/jpeg", 0.8)
+      .replace(/^data:image\/jpeg;base64,/, "");
+
+    return {
+      image_b64,
+      width: w,
+      height: h,
+      timestamp_ms: Date.now(),
+    };
   }
 
   public subscribe(handlers: MeetingAdapterEventHandlers): () => void {

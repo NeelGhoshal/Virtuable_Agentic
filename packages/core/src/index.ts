@@ -5,4 +5,5 @@ export * from "./client.js";
 export * from "./controller.js";
 export * from "./motionGate.js";
 export * from "./shortcuts.js";
+export * from "./slideDetector.js";
 export * from "./speech.js";

@@ -15,6 +15,8 @@ from .models import (
     ChatMessageEvent,
     MeetingState,
     PendingConfirmationInfo,
+    ScreenShareFrame,
+    SlideDescription,
     VerbosityLevel,
 )
 
@@ -50,6 +52,13 @@ class ArmedTrigger:
 
 
 @dataclass
+class SlideFrameRecord:
+    slide_id: str
+    frame: ScreenShareFrame
+    description: Optional[SlideDescription] = None
+
+
+@dataclass
 class MeetingSession:
     session_id: str
     platform: str = "unknown"
@@ -60,6 +69,7 @@ class MeetingSession:
     captions: Deque[CaptionEvent] = field(default_factory=lambda: deque(maxlen=200))
     chat_messages: Deque[ChatMessageEvent] = field(default_factory=lambda: deque(maxlen=100))
     episodic_summaries: list[str] = field(default_factory=list)
+    slide_cache: Deque[SlideFrameRecord] = field(default_factory=lambda: deque(maxlen=3))
     armed_triggers: list[ArmedTrigger] = field(default_factory=list)
     pending_action: Optional[PendingAction] = None
     created_at: float = field(default_factory=time.monotonic)
@@ -173,6 +183,19 @@ class MeetingSession:
         self.chat_messages.clear()
         self.calibration.clear()
         self.episodic_summaries.clear()
+        self.slide_cache.clear()
+
+    def record_slide_frame(self, frame: ScreenShareFrame) -> SlideFrameRecord:
+        """Cache at most 3 compressed slide frames in RAM for follow-up Q&A."""
+        rec = SlideFrameRecord(
+            slide_id=f"slide_{uuid.uuid4().hex[:8]}",
+            frame=frame,
+        )
+        self.slide_cache.append(rec)
+        return rec
+
+    def get_latest_slide(self) -> Optional[SlideFrameRecord]:
+        return self.slide_cache[-1] if self.slide_cache else None
 
     def record_caption(self, caption: CaptionEvent) -> None:
         """

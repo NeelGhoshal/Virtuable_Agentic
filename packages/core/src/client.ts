@@ -241,6 +241,10 @@ export class VirtuableSessionClient {
     this.send({ type: "chat_event", message });
   }
 
+  public sendSlideFrame(frame: import("@virtuable/protocol").ScreenShareFrame): void {
+    this.send({ type: "slide_frame", frame });
+  }
+
   public destroy(): void {
     this.destroyed = true;
     if (this.reconnectTimer) {

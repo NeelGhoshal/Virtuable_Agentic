@@ -98,7 +98,27 @@ export type AdapterRpcMethod =
   | "set_hand_raised"
   | "set_camera"
   | "send_chat"
-  | "leave";
+  | "leave"
+  | "capture_screen_share";
+
+export interface ScreenShareFrame {
+  image_b64: string;
+  width: number;
+  height: number;
+  timestamp_ms: number;
+  hint_text?: string;
+}
+
+export interface SlideDescription {
+  title: string;
+  verbatim_text: string;
+  charts_or_tables: string;
+  visual_summary: string;
+  spoken_text: string;
+  provider: string;
+  model: string;
+  latency_ms: number;
+}
 
 export interface PendingConfirmationInfo {
   confirmation_id: string;
@@ -176,6 +196,10 @@ export type WsClientMessage =
   | {
       type: "chat_event";
       message: ChatMessageEvent;
+    }
+  | {
+      type: "slide_frame";
+      frame: ScreenShareFrame;
     }
   | {
       type: "ping";

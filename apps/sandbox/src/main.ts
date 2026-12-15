@@ -124,6 +124,7 @@ function renderMeetingState(state: MeetingState): void {
 }
 
 function renderSlide(): void {
+  adapter.setCurrentSlideIndex(currentSlideIndex);
   const slide = SAMPLE_SLIDES[currentSlideIndex];
   slideCounter.textContent = `Slide ${currentSlideIndex + 1} / ${SAMPLE_SLIDES.length}`;
   slideTitle.textContent = slide.title;
@@ -309,9 +310,13 @@ btnLeave.addEventListener("click", () => {
   });
 });
 
-btnNextSlide.addEventListener("click", () => {
+btnNextSlide.addEventListener("click", async () => {
   currentSlideIndex = (currentSlideIndex + 1) % SAMPLE_SLIDES.length;
   renderSlide();
+  const frame = await adapter.captureScreenShare();
+  if (frame) {
+    controller.client.sendSlideFrame(frame);
+  }
   controller.aria.announce(`Slide changed: ${SAMPLE_SLIDES[currentSlideIndex].title}`, "polite");
 });
 

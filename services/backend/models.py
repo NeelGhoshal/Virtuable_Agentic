@@ -88,6 +88,25 @@ class ChatMessageEvent(BaseModel):
     timestamp_ms: int
 
 
+class ScreenShareFrame(BaseModel):
+    image_b64: str
+    width: int = 1280
+    height: int = 720
+    timestamp_ms: int = 0
+    hint_text: Optional[str] = None
+
+
+class SlideDescription(BaseModel):
+    title: str = ""
+    verbatim_text: str = ""
+    charts_or_tables: str = ""
+    visual_summary: str = ""
+    spoken_text: str = ""
+    provider: str = "mock"
+    model: str = "deterministic-demo"
+    latency_ms: int = 0
+
+
 class PendingConfirmationInfo(BaseModel):
     confirmation_id: str
     action: Literal["send_chat", "leave_meeting"]

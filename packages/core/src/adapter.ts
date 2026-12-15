@@ -3,6 +3,7 @@ import type {
   ChatMessageEvent,
   MeetingState,
   ParticipantInfo,
+  ScreenShareFrame,
 } from "@virtuable/protocol";
 
 export interface MeetingAdapterEventHandlers {
@@ -23,5 +24,6 @@ export interface MeetingAdapter {
   sendChat(text: string): Promise<boolean>;
   leave(): Promise<void>;
   listParticipants(): Promise<ParticipantInfo[]>;
+  captureScreenShare?(): Promise<ScreenShareFrame | null>;
   subscribe(handlers: MeetingAdapterEventHandlers): () => void;
 }

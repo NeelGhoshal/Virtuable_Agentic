@@ -374,6 +374,11 @@ export class VirtuableController {
         await this.adapter.leave();
         this.audio.play("confirmed");
         return { left: true };
+      case "capture_screen_share":
+        if (typeof this.adapter.captureScreenShare !== "function") {
+          return null;
+        }
+        return await this.adapter.captureScreenShare();
       default:
         throw new Error(`Unsupported adapter RPC method: ${String(method)}`);
     }

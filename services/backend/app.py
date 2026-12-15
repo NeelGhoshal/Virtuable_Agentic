@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .agents.context import ContextAgent
+from .agents.describer import DescriberAgent
 from .agents.gesture_vlm import GestureVLMClassifier
 from .agents.orchestrator import VoiceOrchestratorAgent
 from .agents.stt import GroqWhisperSTT
@@ -25,6 +26,7 @@ from .models import (
     ClassifyGestureHttpRequest,
     GestureClassification,
     MeetingState,
+    ScreenShareFrame,
 )
 from .session import SessionManager
 
@@ -33,7 +35,12 @@ SANDBOX_DIST = REPO_ROOT / "apps" / "sandbox" / "dist"
 
 session_manager = SessionManager(max_sessions=settings.max_concurrent_sessions)
 context_agent = ContextAgent(settings)
-control_service = MeetingControlService(session_manager, context_agent=context_agent)
+describer_agent = DescriberAgent(settings)
+control_service = MeetingControlService(
+    session_manager,
+    context_agent=context_agent,
+    describer_agent=describer_agent,
+)
 mcp_server = create_mcp_server(control_service)
 gesture_classifier = GestureVLMClassifier(settings)
 orchestrator_agent = VoiceOrchestratorAgent(control_service, settings)
@@ -46,6 +53,7 @@ async def lifespan(_app: FastAPI):
     await gesture_classifier.close()
     await orchestrator_agent.close()
     await context_agent.close()
+    await describer_agent.close()
     await stt_service.close()
 
 
@@ -329,6 +337,14 @@ async def session_ws(
                 if isinstance(chat_raw, dict):
                     try:
                         session.record_chat(ChatMessageEvent(**chat_raw))
+                    except Exception:
+                        pass
+
+            elif msg_type == "slide_frame":
+                frame_raw = msg.get("frame")
+                if isinstance(frame_raw, dict) and frame_raw.get("image_b64"):
+                    try:
+                        session.record_slide_frame(ScreenShareFrame(**frame_raw))
                     except Exception:
                         pass
 
