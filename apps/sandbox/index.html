@@ -53,6 +53,41 @@
           <strong>Last VLM Classification:</strong> Waiting for held gesture...
         </div>
 
+        <div class="subpanel" aria-label="Voice Orchestrator and MCP controls">
+          <div class="card-header">
+            <h3>Voice Orchestrator (MCP Tool-Use)</h3>
+            <button id="btn-ptt" type="button" class="btn btn-primary">
+              Push-to-Talk (Alt+Shift+V)
+            </button>
+          </div>
+          <form id="voice-form" class="chat-form">
+            <label for="voice-input" class="sr-only">Type or speak a voice orchestrator command</label>
+            <input
+              id="voice-input"
+              type="text"
+              placeholder="Say or type: 'Who's here?' or 'Send I'll take that to chat'..."
+            />
+            <button type="submit" class="btn">Run</button>
+          </form>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" data-quick-cmd="Who's here?">Who's here?</button>
+            <button type="button" class="btn btn-sm" data-quick-cmd="Send 'I'll take that action item' to chat">Draft Chat</button>
+            <button type="button" class="btn btn-sm" data-quick-cmd="Raise my hand and unmute me when the host calls on me">Hand + Trigger</button>
+            <button type="button" class="btn btn-sm btn-danger" data-quick-cmd="Leave the meeting">Leave (Gesture Gate)</button>
+          </div>
+          <div id="pending-banner" class="last-result" hidden role="alert">
+            <div id="pending-text"></div>
+            <div class="btn-row" style="margin-top: 0.4rem">
+              <button id="btn-confirm-kbd" type="button" class="btn btn-sm btn-primary">Confirm (Alt+Shift+Y)</button>
+              <button id="btn-confirm-gesture-sim" type="button" class="btn btn-sm">Sim Thumbs-Up Confirm</button>
+              <button id="btn-cancel-pending" type="button" class="btn btn-sm btn-warn">Cancel (Esc)</button>
+            </div>
+          </div>
+          <div id="orch-reply" class="last-result">
+            <strong>Orchestrator:</strong> Ready for voice commands via MCP.
+          </div>
+        </div>
+
         <div class="controls-bar" role="toolbar" aria-label="Meeting controls">
           <button id="btn-mute" type="button" class="btn btn-control" aria-pressed="true">
             Mic: Muted
@@ -115,6 +150,13 @@
 
         <fieldset class="settings-box">
           <legend>Capture &amp; Provider (BYOK Optional)</legend>
+          <div class="field">
+            <label for="stt-mode">Speech-to-Text Engine (Free)</label>
+            <select id="stt-mode">
+              <option value="web_speech">Chrome Web Speech API (Browser-Native, $0)</option>
+              <option value="groq_whisper">Groq Whisper Free Tier (Cloud Audio)</option>
+            </select>
+          </div>
           <div class="field">
             <label for="capture-mode">Capture Mode</label>
             <select id="capture-mode">

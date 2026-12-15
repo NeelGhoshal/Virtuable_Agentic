@@ -89,3 +89,63 @@ def test_websocket_session_lifecycle_and_ephemeral_cleanup() -> None:
         # Verify ephemeral session was wiped immediately on disconnect
         health = client.get("/health").json()
         assert health["active_sessions"] == 0
+
+
+def test_mcp_tools_endpoint() -> None:
+    with TestClient(app) as client:
+        resp = client.get("/api/mcp/tools")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["server"] == "virtuable-meeting-controls"
+        names = {t["name"] for t in body["tools"]}
+        assert "draft_chat_message" in names
+        assert "request_leave_meeting" in names
+        assert "send_chat" not in names
+        assert "leave" not in names
+
+
+def test_websocket_voice_command_with_adapter_rpc_roundtrip() -> None:
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws?session_id=voice-rpc-session") as ws:
+            ws.send_json(
+                {
+                    "type": "session_hello",
+                    "session_id": "voice-rpc-session",
+                    "platform": "sandbox",
+                    "verbosity": "balanced",
+                    "byok": {"provider": "mock"},
+                }
+            )
+            assert ws.receive_json()["type"] == "session_ready"
+
+            ws.send_json(
+                {
+                    "type": "voice_command",
+                    "request_id": "v-1",
+                    "transcript": "Who's here?",
+                    "source": "user_voice_direct",
+                }
+            )
+
+            # Backend MCP tool asks client adapter for participants over WSS
+            rpc_req = ws.receive_json()
+            assert rpc_req["type"] == "adapter_rpc_request"
+            assert rpc_req["method"] == "list_participants"
+
+            ws.send_json(
+                {
+                    "type": "adapter_rpc_response",
+                    "rpc_id": rpc_req["rpc_id"],
+                    "ok": True,
+                    "result": [
+                        {"id": "p1", "display_name": "Maya Chen", "role": "host"},
+                        {"id": "p2", "display_name": "Sam Patel", "role": "presenter"},
+                    ],
+                }
+            )
+
+            reply_msg = ws.receive_json()
+            assert reply_msg["type"] == "orchestrator_reply"
+            assert reply_msg["request_id"] == "v-1"
+            assert "Maya Chen" in reply_msg["reply"]["reply_text"]
+            assert "Sam Patel" in reply_msg["reply"]["reply_text"]

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import time
+import uuid
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Deque, Optional
+from typing import Any, Awaitable, Callable, Deque, Literal, Optional
 
 from .config import settings
 from .models import (
@@ -12,8 +14,39 @@ from .models import (
     CaptionEvent,
     ChatMessageEvent,
     MeetingState,
+    PendingConfirmationInfo,
     VerbosityLevel,
 )
+
+AdapterSender = Callable[[dict[str, Any]], Awaitable[None]]
+
+
+@dataclass
+class PendingAction:
+    confirmation_id: str
+    action: Literal["send_chat", "leave_meeting"]
+    payload: dict[str, Any]
+    summary: str
+    requires_gesture: bool
+    expires_at_monotonic: float
+    expires_at_ms: int
+
+    def to_public_info(self) -> PendingConfirmationInfo:
+        return PendingConfirmationInfo(
+            confirmation_id=self.confirmation_id,
+            action=self.action,
+            summary=self.summary,
+            requires_gesture=self.requires_gesture,
+            expires_at_ms=self.expires_at_ms,
+        )
+
+
+@dataclass
+class ArmedTrigger:
+    trigger_id: str
+    condition: str
+    action: str
+    expires_at_monotonic: float
 
 
 @dataclass
@@ -26,8 +59,12 @@ class MeetingSession:
     calibration: list[CalibrationExample] = field(default_factory=list)
     captions: Deque[CaptionEvent] = field(default_factory=lambda: deque(maxlen=200))
     chat_messages: Deque[ChatMessageEvent] = field(default_factory=lambda: deque(maxlen=100))
+    armed_triggers: list[ArmedTrigger] = field(default_factory=list)
+    pending_action: Optional[PendingAction] = None
     created_at: float = field(default_factory=time.monotonic)
     last_gesture_at: float = 0.0
+    _ws_sender: Optional[AdapterSender] = None
+    _pending_rpcs: dict[str, asyncio.Future[Any]] = field(default_factory=dict)
 
     def allow_gesture_call(self, min_interval_sec: float) -> bool:
         now = time.monotonic()
@@ -35,6 +72,105 @@ class MeetingSession:
             return False
         self.last_gesture_at = now
         return True
+
+    def attach_sender(self, sender: AdapterSender) -> None:
+        self._ws_sender = sender
+
+    async def call_adapter(
+        self, method: str, params: Optional[dict[str, Any]] = None, timeout: float = 6.0
+    ) -> Any:
+        """Send an MCP adapter RPC over this user's authenticated WebSocket and await response."""
+        if self._ws_sender is None:
+            raise RuntimeError("No active meeting adapter connected for this session.")
+
+        rpc_id = f"rpc_{uuid.uuid4().hex[:10]}"
+        loop = asyncio.get_running_loop()
+        fut: asyncio.Future[Any] = loop.create_future()
+        self._pending_rpcs[rpc_id] = fut
+
+        try:
+            await self._ws_sender(
+                {
+                    "type": "adapter_rpc_request",
+                    "rpc_id": rpc_id,
+                    "method": method,
+                    "params": params or {},
+                }
+            )
+            return await asyncio.wait_for(fut, timeout=timeout)
+        finally:
+            self._pending_rpcs.pop(rpc_id, None)
+
+    def resolve_rpc(
+        self, rpc_id: str, ok: bool, result: Any = None, error: Optional[str] = None
+    ) -> None:
+        fut = self._pending_rpcs.get(rpc_id)
+        if fut is None or fut.done():
+            return
+        if ok:
+            fut.set_result(result)
+        else:
+            fut.set_exception(RuntimeError(error or "Adapter RPC failed"))
+
+    def stage_pending_action(
+        self,
+        action: Literal["send_chat", "leave_meeting"],
+        payload: dict[str, Any],
+        summary: str,
+        requires_gesture: bool,
+        ttl_sec: Optional[float] = None,
+    ) -> PendingAction:
+        ttl = ttl_sec if ttl_sec is not None else settings.confirmation_ttl_sec
+        now_mono = time.monotonic()
+        now_ms = int(time.time() * 1000)
+        pending = PendingAction(
+            confirmation_id=f"conf_{uuid.uuid4().hex[:10]}",
+            action=action,
+            payload=payload,
+            summary=summary,
+            requires_gesture=requires_gesture,
+            expires_at_monotonic=now_mono + ttl,
+            expires_at_ms=now_ms + int(ttl * 1000),
+        )
+        self.pending_action = pending
+        return pending
+
+    def get_active_pending_action(self) -> Optional[PendingAction]:
+        if self.pending_action is None:
+            return None
+        if time.monotonic() > self.pending_action.expires_at_monotonic:
+            self.pending_action = None
+            return None
+        return self.pending_action
+
+    def clear_pending_action(self) -> None:
+        self.pending_action = None
+
+    def arm_trigger(self, condition: str, action: str, ttl_sec: float = 600.0) -> ArmedTrigger:
+        now = time.monotonic()
+        self.armed_triggers = [
+            t for t in self.armed_triggers if t.expires_at_monotonic > now
+        ]
+        trig = ArmedTrigger(
+            trigger_id=f"trig_{uuid.uuid4().hex[:8]}",
+            condition=condition,
+            action=action,
+            expires_at_monotonic=now + ttl_sec,
+        )
+        self.armed_triggers.append(trig)
+        return trig
+
+    def cleanup(self) -> None:
+        for fut in self._pending_rpcs.values():
+            if not fut.done():
+                fut.cancel()
+        self._pending_rpcs.clear()
+        self._ws_sender = None
+        self.pending_action = None
+        self.armed_triggers.clear()
+        self.captions.clear()
+        self.chat_messages.clear()
+        self.calibration.clear()
 
 
 class SessionManager:
@@ -51,11 +187,9 @@ class SessionManager:
         if session_id in self._sessions:
             return self._sessions[session_id]
         if len(self._sessions) >= self._max_sessions:
-            # Evict oldest session to keep Render 512MB RAM bounded
-            oldest_id = min(
-                self._sessions.values(), key=lambda s: s.created_at
-            ).session_id
-            self._sessions.pop(oldest_id, None)
+            oldest = min(self._sessions.values(), key=lambda s: s.created_at)
+            oldest.cleanup()
+            self._sessions.pop(oldest.session_id, None)
         session = MeetingSession(session_id=session_id)
         self._sessions[session_id] = session
         return session
@@ -64,4 +198,6 @@ class SessionManager:
         return self._sessions.get(session_id)
 
     def remove(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
+        session = self._sessions.pop(session_id, None)
+        if session is not None:
+            session.cleanup()

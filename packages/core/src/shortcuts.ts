@@ -2,6 +2,7 @@ export interface ShortcutCallbacks {
   onToggleMute: () => void;
   onToggleHand: () => void;
   onManualGestureSnap: () => void;
+  onPushToTalk: () => void;
   onConfirm: () => void;
   onCancelOrSilence: () => void;
 }
@@ -33,6 +34,9 @@ export class KeyboardShortcutManager {
       } else if (key === "g") {
         e.preventDefault();
         this.callbacks.onManualGestureSnap();
+      } else if (key === "v") {
+        e.preventDefault();
+        this.callbacks.onPushToTalk();
       } else if (key === "y") {
         e.preventDefault();
         this.callbacks.onConfirm();

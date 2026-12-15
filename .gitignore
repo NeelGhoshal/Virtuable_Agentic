@@ -5,7 +5,8 @@ dist/
 __pycache__/
 *.pyc
 .env
-.env.local
+.env.*
+!.env.example
 .pytest_cache/
 apps/sandbox/dist/
 apps/extension/dist/

@@ -1,4 +1,6 @@
 import type {
+  ActionSource,
+  AdapterRpcMethod,
   ByokConfig,
   CalibrationExample,
   CaptureMode,
@@ -6,6 +8,8 @@ import type {
   ChatMessageEvent,
   GestureClassification,
   MeetingState,
+  OrchestratorReply,
+  PendingConfirmationInfo,
   RoiBox,
   VerbosityLevel,
   WsClientMessage,
@@ -23,6 +27,12 @@ export interface SessionClientOptions {
   onStatusChange?: (status: ConnectionStatus, detail?: string) => void;
   onSessionReady?: (info: { active_provider: string; active_model: string }) => void;
   onGestureResult?: (requestId: string, result: GestureClassification) => void;
+  onOrchestratorReply?: (requestId: string, reply: OrchestratorReply) => void;
+  onPendingConfirmation?: (confirmation: PendingConfirmationInfo | null) => void;
+  onAdapterRpc?: (
+    method: AdapterRpcMethod,
+    params: Record<string, unknown>
+  ) => Promise<unknown>;
   onAriaAnnounce?: (priority: "polite" | "assertive", text: string) => void;
   onError?: (code: string, message: string) => void;
 }
@@ -85,7 +95,10 @@ export class VirtuableSessionClient {
 
   public async connect(): Promise<void> {
     if (this.destroyed) return;
-    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
       return;
     }
 
@@ -156,6 +169,59 @@ export class VirtuableSessionClient {
     return request_id;
   }
 
+  public sendVoiceCommand(
+    transcript: string,
+    source: "user_voice_direct" | "user_keyboard" = "user_voice_direct"
+  ): string | null {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      return null;
+    }
+    const request_id = `voice_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    this.send({
+      type: "voice_command",
+      request_id,
+      transcript,
+      source,
+    });
+    return request_id;
+  }
+
+  public sendConfirmAction(source: ActionSource, confirmationId?: string): void {
+    this.send({
+      type: "confirm_action",
+      confirmation_id: confirmationId,
+      source,
+    });
+  }
+
+  public sendCancelAction(confirmationId?: string): void {
+    this.send({
+      type: "cancel_action",
+      confirmation_id: confirmationId,
+    });
+  }
+
+  public async transcribeAudio(audioBlob: Blob): Promise<string> {
+    const httpBase = this.resolveHttpBase();
+    const form = new FormData();
+    form.append("file", audioBlob, "command.webm");
+    const headers: Record<string, string> = {};
+    if (this.byok?.provider === "groq" && this.byok.api_key) {
+      headers["X-Groq-Api-Key"] = this.byok.api_key;
+    }
+    const resp = await fetch(`${httpBase}/api/stt/transcribe`, {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    if (!resp.ok) {
+      const detail = await resp.text();
+      throw new Error(`STT failed (${resp.status}): ${detail}`);
+    }
+    const data = (await resp.json()) as { text?: string };
+    return data.text ?? "";
+  }
+
   public setCalibrationExamples(examples: CalibrationExample[]): void {
     this.calibrationCache = examples.slice(0, 6);
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
@@ -214,6 +280,15 @@ export class VirtuableSessionClient {
       case "gesture_result":
         this.options.onGestureResult?.(msg.request_id, msg.result);
         break;
+      case "orchestrator_reply":
+        this.options.onOrchestratorReply?.(msg.request_id, msg.reply);
+        break;
+      case "pending_confirmation":
+        this.options.onPendingConfirmation?.(msg.confirmation);
+        break;
+      case "adapter_rpc_request":
+        void this.handleAdapterRpc(msg.rpc_id, msg.method, msg.params);
+        break;
       case "aria_announce":
         this.options.onAriaAnnounce?.(msg.priority, msg.text);
         break;
@@ -222,6 +297,38 @@ export class VirtuableSessionClient {
         break;
       default:
         break;
+    }
+  }
+
+  private async handleAdapterRpc(
+    rpcId: string,
+    method: AdapterRpcMethod,
+    params: Record<string, unknown>
+  ): Promise<void> {
+    if (!this.options.onAdapterRpc) {
+      this.send({
+        type: "adapter_rpc_response",
+        rpc_id: rpcId,
+        ok: false,
+        error: "No adapter RPC handler registered",
+      });
+      return;
+    }
+    try {
+      const result = await this.options.onAdapterRpc(method, params);
+      this.send({
+        type: "adapter_rpc_response",
+        rpc_id: rpcId,
+        ok: true,
+        result,
+      });
+    } catch (err) {
+      this.send({
+        type: "adapter_rpc_response",
+        rpc_id: rpcId,
+        ok: false,
+        error: err instanceof Error ? err.message : "Adapter RPC failed",
+      });
     }
   }
 

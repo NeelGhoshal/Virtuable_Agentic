@@ -51,6 +51,7 @@ async function init(): Promise<void> {
     adapter,
     backendUrl: settings.backendUrl,
     verbosity: settings.verbosity,
+    sttMode: settings.sttMode,
     byok: settings.byok,
   });
 
@@ -82,12 +83,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "UPDATE_SETTINGS") {
     const next = message.settings as ExtensionSettings;
     controller.setCaptureMode(next.captureMode);
+    controller.setSttMode(next.sttMode);
     controller.setByok(next.byok);
     if (next.gesturesEnabled) {
       void startCameraForGate(next);
     } else {
       stopCameraForGate();
     }
+    sendResponse({ ok: true });
+    return;
+  }
+
+  if (message?.type === "PUSH_TO_TALK") {
+    void controller.togglePushToTalk();
     sendResponse({ ok: true });
     return;
   }

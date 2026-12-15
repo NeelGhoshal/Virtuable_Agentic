@@ -6,6 +6,7 @@ import type {
   CalibrationExample,
   CaptureMode,
   MeetingState,
+  SttMode,
 } from "@virtuable/protocol";
 import { SAMPLE_SLIDES, SandboxMeetingAdapter } from "./sandboxAdapter";
 
@@ -68,11 +69,22 @@ const chatInput = el<HTMLInputElement>("chat-input");
 const ariaLog = el<HTMLUListElement>("aria-log");
 
 const captureModeSelect = el<HTMLSelectElement>("capture-mode");
+const sttModeSelect = el<HTMLSelectElement>("stt-mode");
 const byokProviderSelect = el<HTMLSelectElement>("byok-provider");
 const byokKeyInput = el<HTMLInputElement>("byok-key");
 const btnSaveByok = el<HTMLButtonElement>("btn-save-byok");
 const btnClearCalib = el<HTMLButtonElement>("btn-clear-calib");
 const calibStatus = el<HTMLDivElement>("calib-status");
+
+const btnPtt = el<HTMLButtonElement>("btn-ptt");
+const voiceForm = el<HTMLFormElement>("voice-form");
+const voiceInput = el<HTMLInputElement>("voice-input");
+const orchReplyEl = el<HTMLDivElement>("orch-reply");
+const pendingBanner = el<HTMLDivElement>("pending-banner");
+const pendingText = el<HTMLDivElement>("pending-text");
+const btnConfirmKbd = el<HTMLButtonElement>("btn-confirm-kbd");
+const btnConfirmGestureSim = el<HTMLButtonElement>("btn-confirm-gesture-sim");
+const btnCancelPending = el<HTMLButtonElement>("btn-cancel-pending");
 
 const adapter = new SandboxMeetingAdapter();
 const savedByok = loadSavedByok();
@@ -152,6 +164,32 @@ const controller = new VirtuableController({
       ).toFixed(0)}%, pos: <code>${result.hand_position}</code>, ${
         executed ? "executed" : "ignored"
       }) — ${result.reason ?? ""}`;
+    },
+    onListeningChange: (listening) => {
+      btnPtt.textContent = listening
+        ? "Listening... (Click to Stop)"
+        : "Push-to-Talk (Alt+Shift+V)";
+      btnPtt.className = listening ? "btn btn-warn" : "btn btn-primary";
+    },
+    onVoiceTranscript: (transcript, engine) => {
+      voiceInput.value = transcript;
+      orchReplyEl.innerHTML = `<strong>Heard (${engine}):</strong> "${transcript}" — running MCP orchestrator...`;
+    },
+    onOrchestratorReply: (reply) => {
+      const tools = reply.tool_calls.map((t) => t.name).join(", ") || "none";
+      orchReplyEl.innerHTML = `<strong>Orchestrator (${reply.provider}, ${reply.latency_ms} ms):</strong> ${reply.reply_text}<br/><span class="hint">MCP tools called: <code>${tools}</code></span>`;
+    },
+    onPendingConfirmationChange: (confirmation) => {
+      if (!confirmation) {
+        pendingBanner.hidden = true;
+        return;
+      }
+      pendingBanner.hidden = false;
+      pendingText.textContent = `${confirmation.summary} (${
+        confirmation.requires_gesture
+          ? "Requires Thumbs-Up Gesture"
+          : "Confirm via Thumbs-Up, Voice, or Alt+Shift+Y"
+      })`;
     },
     onStateChange: renderMeetingState,
     onAnnouncement: (a) => {
@@ -287,6 +325,46 @@ captureModeSelect.addEventListener("change", () => {
   const mode = captureModeSelect.value as CaptureMode;
   controller.setCaptureMode(mode);
   controller.aria.announce(`Gesture capture mode set to ${mode}.`, "polite");
+});
+
+sttModeSelect.addEventListener("change", () => {
+  const mode = sttModeSelect.value as SttMode;
+  controller.setSttMode(mode);
+  controller.aria.announce(`Speech to text engine set to ${mode}.`, "polite");
+});
+
+btnPtt.addEventListener("click", () => {
+  void controller.togglePushToTalk();
+});
+
+voiceForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = voiceInput.value.trim();
+  if (!text) return;
+  voiceInput.value = "";
+  orchReplyEl.innerHTML = `<strong>Command:</strong> "${text}" — running MCP orchestrator...`;
+  controller.sendVoiceCommand(text, "user_keyboard");
+});
+
+document.querySelectorAll<HTMLButtonElement>("[data-quick-cmd]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const cmd = btn.dataset.quickCmd ?? "";
+    if (!cmd) return;
+    orchReplyEl.innerHTML = `<strong>Command:</strong> "${cmd}" — running MCP orchestrator...`;
+    controller.sendVoiceCommand(cmd, "user_voice_direct");
+  });
+});
+
+btnConfirmKbd.addEventListener("click", () => {
+  void controller.confirmPending("user_keyboard");
+});
+
+btnConfirmGestureSim.addEventListener("click", () => {
+  void controller.confirmPending("user_gesture");
+});
+
+btnCancelPending.addEventListener("click", () => {
+  controller.cancelPendingOrSilence();
 });
 
 btnSaveByok.addEventListener("click", () => {

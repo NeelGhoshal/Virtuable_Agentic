@@ -77,6 +77,14 @@
     </div>
 
     <div class="field">
+      <label for="stt-mode">Voice STT Engine</label>
+      <select id="stt-mode">
+        <option value="web_speech">Chrome Web Speech API ($0)</option>
+        <option value="groq_whisper">Groq Whisper Free Tier</option>
+      </select>
+    </div>
+
+    <div class="field">
       <label for="capture-mode">Gesture Capture Mode</label>
       <select id="capture-mode">
         <option value="single">Single 256&times;256 ROI Crop</option>
@@ -106,6 +114,7 @@
     </div>
 
     <button id="btn-save" type="button">Save &amp; Apply to Active Meet Tab</button>
+    <button id="btn-ptt" type="button" class="secondary">Voice Command (Alt+Shift+V)</button>
     <button id="btn-snap" type="button" class="secondary">Snap Gesture Now (Alt+Shift+G)</button>
 
     <div id="status" role="status" aria-live="polite"></div>

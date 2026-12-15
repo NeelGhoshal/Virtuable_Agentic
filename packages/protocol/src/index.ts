@@ -21,6 +21,13 @@ export type VerbosityLevel = "quiet" | "balanced" | "active";
 
 export type CaptureMode = "single" | "filmstrip";
 
+export type SttMode = "web_speech" | "groq_whisper";
+
+export type ActionSource =
+  | "user_gesture"
+  | "user_voice_direct"
+  | "user_keyboard";
+
 export interface GestureClassification {
   gesture: GestureAction;
   confidence: number;
@@ -84,6 +91,38 @@ export interface ByokConfig {
   model?: string;
 }
 
+export type AdapterRpcMethod =
+  | "get_meeting_state"
+  | "list_participants"
+  | "set_mute"
+  | "set_hand_raised"
+  | "set_camera"
+  | "send_chat"
+  | "leave";
+
+export interface PendingConfirmationInfo {
+  confirmation_id: string;
+  action: "send_chat" | "leave_meeting";
+  summary: string;
+  requires_gesture: boolean;
+  expires_at_ms: number;
+}
+
+export interface OrchestratorToolTrace {
+  name: string;
+  args: Record<string, unknown>;
+  result: Record<string, unknown>;
+}
+
+export interface OrchestratorReply {
+  reply_text: string;
+  tool_calls: OrchestratorToolTrace[];
+  pending_confirmation: PendingConfirmationInfo | null;
+  latency_ms: number;
+  provider: string;
+  model: string;
+}
+
 export type WsClientMessage =
   | {
       type: "session_hello";
@@ -103,6 +142,28 @@ export type WsClientMessage =
   | {
       type: "set_calibration";
       examples: CalibrationExample[];
+    }
+  | {
+      type: "voice_command";
+      request_id: string;
+      transcript: string;
+      source: "user_voice_direct" | "user_keyboard";
+    }
+  | {
+      type: "confirm_action";
+      confirmation_id?: string;
+      source: ActionSource;
+    }
+  | {
+      type: "cancel_action";
+      confirmation_id?: string;
+    }
+  | {
+      type: "adapter_rpc_response";
+      rpc_id: string;
+      ok: boolean;
+      result?: unknown;
+      error?: string;
     }
   | {
       type: "meeting_state_update";
@@ -133,6 +194,21 @@ export type WsServerMessage =
       type: "gesture_result";
       request_id: string;
       result: GestureClassification;
+    }
+  | {
+      type: "orchestrator_reply";
+      request_id: string;
+      reply: OrchestratorReply;
+    }
+  | {
+      type: "pending_confirmation";
+      confirmation: PendingConfirmationInfo | null;
+    }
+  | {
+      type: "adapter_rpc_request";
+      rpc_id: string;
+      method: AdapterRpcMethod;
+      params: Record<string, unknown>;
     }
   | {
       type: "calibration_ack";

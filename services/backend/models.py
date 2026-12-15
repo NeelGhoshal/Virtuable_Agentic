@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 GestureAction = Literal[
@@ -32,6 +32,12 @@ HandPosition = Literal[
 
 CaptureMode = Literal["single", "filmstrip"]
 VerbosityLevel = Literal["quiet", "balanced", "active"]
+
+TrustedActionSource = Literal[
+    "user_gesture",
+    "user_voice_direct",
+    "user_keyboard",
+]
 
 
 class ByokConfig(BaseModel):
@@ -80,6 +86,29 @@ class ChatMessageEvent(BaseModel):
     sender: str
     text: str
     timestamp_ms: int
+
+
+class PendingConfirmationInfo(BaseModel):
+    confirmation_id: str
+    action: Literal["send_chat", "leave_meeting"]
+    summary: str
+    requires_gesture: bool
+    expires_at_ms: int
+
+
+class OrchestratorToolTrace(BaseModel):
+    name: str
+    args: dict[str, Any] = Field(default_factory=dict)
+    result: dict[str, Any] = Field(default_factory=dict)
+
+
+class OrchestratorReply(BaseModel):
+    reply_text: str
+    tool_calls: list[OrchestratorToolTrace] = Field(default_factory=list)
+    pending_confirmation: Optional[PendingConfirmationInfo] = None
+    latency_ms: int = 0
+    provider: str = "mock"
+    model: str = "rule-based-demo"
 
 
 class ClassifyGestureHttpRequest(BaseModel):

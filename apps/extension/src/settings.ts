@@ -1,9 +1,10 @@
-import type { ByokConfig, CaptureMode, VerbosityLevel } from "@virtuable/protocol";
+import type { ByokConfig, CaptureMode, SttMode, VerbosityLevel } from "@virtuable/protocol";
 
 export interface ExtensionSettings {
   backendUrl: string;
   gesturesEnabled: boolean;
   captureMode: CaptureMode;
+  sttMode: SttMode;
   verbosity: VerbosityLevel;
   byok?: ByokConfig;
 }
@@ -12,6 +13,7 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   backendUrl: "http://127.0.0.1:8000",
   gesturesEnabled: false,
   captureMode: "single",
+  sttMode: "web_speech",
   verbosity: "balanced",
 };
 
